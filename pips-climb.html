@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pip's Climb</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: #0a101d; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    color: #f4f8ff; user-select: none; -webkit-user-select: none;
+  }
+  #stage {
+    position: relative; overflow: hidden; background: #0e1a2b;
+    width: min(100vw, 177.78vh); height: min(56.25vw, 100vh);
+    font-size: 15px;
+    box-shadow: 0 0 70px rgba(0, 0, 0, .6);
+  }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: absolute; left: 0.9em; right: 0.9em; top: 0.65em;
+    display: flex; justify-content: space-between; align-items: center; gap: 0.6em;
+    font-size: 0.82em; font-weight: 600; letter-spacing: .01em;
+    pointer-events: none; z-index: 5;
+  }
+  #hud.hidden { display: none; }
+  #hud .hud-left {
+    background: rgba(9, 17, 31, .72); padding: 0.42em 0.85em; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .12); white-space: nowrap;
+    backdrop-filter: blur(4px);
+  }
+  #hud .hud-right { display: flex; align-items: center; gap: 0.4em; flex-wrap: nowrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 0.38em; white-space: nowrap;
+    background: rgba(9, 17, 31, .72); padding: 0.42em 0.7em; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .12); backdrop-filter: blur(4px);
+  }
+  .pill.calm { color: #ffe08a; }
+  .pill.muted { color: #ffb3b3; }
+  .pill.hidden { display: none; }
+  .ic-coin, .ic-star { display: inline-block; width: 0.95em; height: 0.95em; }
+  .ic-coin { border-radius: 50%; background: radial-gradient(circle at 35% 32%, #fff6c2 0 18%, #ffcf3f 20% 58%, #e39a12 60% 100%); box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+  .ic-star { background: #ff6aa8; clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+
+  /* ---------- Overlays ---------- */
+  #overlay {
+    position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    padding: 1.1em; background: radial-gradient(circle at 50% 45%, rgba(6, 12, 24, .30), rgba(6, 12, 24, .62));
+  }
+  #overlay.hidden { display: none; }
+  .card {
+    width: min(100%, 54em); max-height: 100%; overflow: auto;
+    background: rgba(11, 20, 36, .90); border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 1.1em; padding: 1.25em 1.5em 1.2em;
+    box-shadow: 0 1.2em 3em rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255,255,255,.06);
+    backdrop-filter: blur(6px);
+  }
+  .card.narrow { width: min(100%, 44em); }
+  .kicker {
+    font-size: 0.72em; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+    color: #7fe3d4; margin-bottom: 0.35em;
+  }
+  h1 {
+    margin: 0 0 0.18em; font-size: 3.05em; line-height: 1; letter-spacing: .04em; font-weight: 800;
+    color: #fff3d6; text-shadow: 0 0.06em 0 #b85c2e, 0 0.14em 0.5em rgba(255, 160, 80, .35);
+  }
+  h1 span { color: #ffb454; }
+  h2 { margin: 0 0 0.3em; font-size: 1.55em; letter-spacing: .01em; color: #fff3d6; }
+  .lede { margin: 0 0 0.7em; font-size: 0.9em; line-height: 1.42; color: #cfdcec; max-width: 46em; }
+  .controls-row { display: flex; flex-wrap: wrap; gap: 0.4em; margin-bottom: 0.85em; }
+  .chip {
+    font-size: 0.73em; color: #d8e4f2; background: rgba(255, 255, 255, .07);
+    border: 1px solid rgba(255, 255, 255, .1); border-radius: 0.55em; padding: 0.36em 0.6em; white-space: nowrap;
+  }
+  kbd {
+    font-family: inherit; font-weight: 700; font-size: 0.92em; color: #fff3d6;
+    background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .2);
+    border-bottom-width: 2px; border-radius: 0.35em; padding: 0 0.35em; margin: 0 0.08em;
+  }
+  .level-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em; margin-bottom: 0.85em; }
+  .lvl {
+    display: flex; align-items: center; gap: 0.65em; text-align: left; width: 100%;
+    font: inherit; color: inherit; cursor: pointer;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 0.65em; padding: 0.5em 0.65em; transition: background .12s, transform .12s, border-color .12s;
+  }
+  .lvl:hover:not(:disabled), .lvl:focus-visible { background: rgba(127, 227, 212, .14); border-color: rgba(127, 227, 212, .55); }
+  .lvl:active:not(:disabled) { transform: translateY(1px); }
+  .lvl .num {
+    flex: 0 0 auto; width: 2.1em; height: 2.1em; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 800; font-size: 1em; color: #102022; background: #7fe3d4;
+  }
+  .lvl .meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .lvl .name { font-weight: 700; font-size: 0.9em; color: #f4f8ff; }
+  .lvl .sub { font-size: 0.7em; color: #a9bbd0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lvl:disabled { cursor: not-allowed; opacity: 0.48; }
+  .lvl:disabled .num { background: #59677a; color: #dbe4ef; }
+  .lvl.done .num { background: #ffcf3f; }
+
+  button { font-family: inherit; }
+  .primary {
+    display: flex; align-items: center; justify-content: center; gap: 0.5em; width: 100%;
+    font-size: 0.98em; font-weight: 800; letter-spacing: .02em; color: #12222a; cursor: pointer;
+    background: linear-gradient(180deg, #9bf3e6, #5fd3c2); border: 0; border-radius: 0.7em;
+    padding: 0.62em 1em; box-shadow: 0 0.22em 0 #2c8d80, 0 0.5em 1.2em rgba(0, 0, 0, .3);
+    transition: transform .1s, filter .12s;
+  }
+  .primary:hover { filter: brightness(1.06); }
+  .primary:active { transform: translateY(2px); box-shadow: 0 0.08em 0 #2c8d80; }
+  .foot {
+    margin-top: 0.7em; font-size: 0.72em; color: #9fb2c8; display: flex; flex-wrap: wrap;
+    gap: 0.35em 1em; align-items: center; justify-content: space-between;
+  }
+  .linkbtn {
+    background: none; border: 0; padding: 0; font: inherit; color: #ffb3b3; cursor: pointer;
+    text-decoration: underline; text-underline-offset: 2px;
+  }
+  .linkbtn:hover { color: #ffd6d6; }
+  .foot .tip { color: #8fa4bd; }
+
+  /* ---------- Reflection / results ---------- */
+  .result-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.45em; margin: 0.35em 0 0.9em;
+  }
+  .stat {
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: 0.6em; padding: 0.42em 0.3em; text-align: center;
+  }
+  .stat .v { display: block; font-size: 1.05em; font-weight: 800; color: #fff3d6; }
+  .stat .k { display: block; font-size: 0.64em; text-transform: uppercase; letter-spacing: .1em; color: #93a8c1; margin-top: 0.15em; }
+  .prompt {
+    font-size: 1.02em; font-weight: 700; line-height: 1.35; color: #f4f8ff;
+    margin: 0.2em 0 0.55em; padding-left: 0.65em; border-left: 0.18em solid #ffb454;
+  }
+  .options { display: flex; flex-direction: column; gap: 0.42em; }
+  .opt {
+    display: flex; align-items: flex-start; gap: 0.6em; text-align: left; width: 100%;
+    font: inherit; font-size: 0.86em; line-height: 1.3; color: #e8f0fa; cursor: pointer;
+    background: rgba(255, 255, 255, .055); border: 1px solid rgba(255, 255, 255, .13);
+    border-radius: 0.6em; padding: 0.5em 0.65em; transition: background .12s, border-color .12s, opacity .15s;
+  }
+  .opt .key {
+    flex: 0 0 auto; width: 1.55em; height: 1.55em; border-radius: 0.4em; display: grid; place-items: center;
+    font-weight: 800; font-size: 0.88em; color: #102022; background: #ffcf3f;
+  }
+  .opt:hover:not(:disabled) { background: rgba(127, 227, 212, .13); border-color: rgba(127, 227, 212, .5); }
+  .opt.chosen { background: rgba(127, 227, 212, .16); border-color: #7fe3d4; }
+  .opt.dim { opacity: 0.42; }
+  .reply {
+    margin-top: 0.6em; font-size: 0.88em; line-height: 1.4; color: #ffe9c4;
+    background: rgba(255, 180, 84, .10); border: 1px solid rgba(255, 180, 84, .32);
+    border-radius: 0.6em; padding: 0.55em 0.7em; min-height: 2.2em;
+  }
+  .reply.empty { display: none; }
+  .reply b { color: #ffd08a; }
+  .continue-row { margin-top: 0.75em; display: flex; align-items: center; justify-content: space-between; gap: 0.8em; }
+  .continue-row .hint { font-size: 0.74em; color: #9fb2c8; }
+  .continue-row .primary { width: auto; padding: 0.55em 1.3em; font-size: 0.9em; }
+  .continue-row .primary[hidden] { visibility: hidden; display: flex; }
+  @keyframes nudge { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .nudge { animation: nudge .22s ease; }
+  @keyframes pop { 0% { transform: scale(.96); opacity: .6; } 100% { transform: scale(1); opacity: 1; } }
+  .card.pop { animation: pop .22s ease; }
+  .summary-big { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5em; margin: 0.5em 0 0.8em; }
+  .summary-big .stat { padding: 0.6em 0.3em; }
+  .summary-big .stat .v { font-size: 1.35em; }
+  .signoff { font-size: 0.95em; line-height: 1.45; color: #dbe7f5; margin: 0.2em 0 0.8em; }
+  .keyrow { font-size: 0.78em; color: #a9bbd0; margin-top: 0.6em; }
+  .hidden { display: none !important; }
+  .card::-webkit-scrollbar { width: 8px; }
+  .card::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 8px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="960" height="540" aria-label="Pip's Climb — a platformer game"></canvas>
+  <div id="hud" class="hidden">
+    <div class="hud-left"><span id="hud-title">Level 1</span></div>
+    <div class="hud-right">
+      <span class="pill" title="Coins collected"><i class="ic-coin"></i><span id="hud-coins">0/0</span></span>
+      <span class="pill" title="Optional Star Coins"><i class="ic-star"></i><span id="hud-stars">0/0</span></span>
+      <span class="pill calm" title="Calm moments: pause at a think sign">Calm <span id="hud-calm">0/0</span></span>
+      <span class="pill" title="Tries: every fall is information">Tries <span id="hud-tries">0</span></span>
+      <span class="pill" title="Time">Time <span id="hud-time">0:00</span></span>
+      <span class="pill muted hidden" id="hud-muted">Muted</span>
+    </div>
+  </div>
+  <div id="overlay" class="hidden"></div>
+</div>
+<script>
+// ===== Level data =====
+// ASCII maps: 15 rows tall.  # ground  ^ spikes  K cracked plank  C coin  * star coin
+// S think sign  c checkpoint  P Pip start  E bug  F summit flag  . empty
+const LEVELS = [
+  {
+    name: "First Steps",
+    tip: "Hold jump longer to leap higher. Tap it for a small hop.",
+    palette: {"skyTop":"#5fb4d9","skyBottom":"#dff3ee","sun":"#fff2b8","sunGlow":"rgba(255,240,180,.35)","far":"#a8cbd9","mid":"#7aa8bb","hill":"#5a9490","cloud":"#eaf5fb","block":"#6b7c91","blockLight":"#93a5ba","blockDark":"#55657a","grass":"#63b46e","grassDark":"#3f8a56","plank":"#b9763a","plankLight":"#e0a15a","plankDark":"#8a5427","spike":"#3c4658","spikeLight":"#b9c6d8","stars":false},
+    movers: [],
+    hints: [],
+    prompt: {"q":"You cleared the gaps and reached the flag. Which habit helped you most?","options":[{"t":"Holding jump longer for big leaps, tapping for small hops","r":"That's the trick: you control how high Pip jumps. Big hold, big jump."},{"t":"Running straight at every gap","r":"Bold! Next time, try one quick look before you leap \u2014 see if the jumps feel easier."},{"t":"Watching the scout view first","r":"Nice. A few seconds of looking ahead can save a lot of falling."}]},
+    rows: [
+      "..............................................",
+      "..............................................",
+      "..............................................",
+      "..............................................",
+      "..............................................",
+      "..............................................",
+      "..............................................",
+      "..............................................",
+      "....................*............CCC..........",
+      ".........CC...CC...........CC.................",
+      ".....C...................C.......###...C......",
+      "..P...S..##......................###......F...",
+      "##############..###########..#################",
+      "##############..###########..#################",
+      "##############..###########..#################",
+    ]
+  },
+  {
+    name: "Wait for It",
+    tip: "Moving platforms keep a steady rhythm. Find it before you jump.",
+    palette: {"skyTop":"#4fa8d8","skyBottom":"#d6f1f6","sun":"#fff2b8","sunGlow":"rgba(255,240,180,.35)","far":"#9dc3dc","mid":"#6f9dbd","hill":"#4b8792","cloud":"#eaf5fb","block":"#6b7c91","blockLight":"#93a5ba","blockDark":"#55657a","grass":"#63b46e","grassDark":"#3f8a56","plank":"#b9763a","plankLight":"#e0a15a","plankDark":"#8a5427","spike":"#3c4658","spikeLight":"#b9c6d8","stars":false},
+    movers: [{"x1":9,"y1":12,"x2":16,"y2":12,"w":3,"speed":80},{"x1":28,"y1":12,"x2":34,"y2":12,"w":3,"speed":95}],
+    hints: [],
+    prompt: {"q":"The moving platform only comes to you if you wait. What is the smart move?","options":[{"t":"Jump the moment the gap appears","r":"The gap isn't going anywhere \u2014 but the platform is. Jumping early is how we meet the pit."},{"t":"Sprint and leap with everything you have got","r":"Brave! But no jump is that long. The platform does the heavy lifting \u2014 let it come to you."},{"t":"Watch one full trip, then step on when it is right beside you","r":"That's the plan. Waiting isn't wasted time; it's how you spot the pattern."}]},
+    rows: [
+      "..........................................................",
+      "..........................................................",
+      "..........................................................",
+      "..........................................................",
+      "..........................................................",
+      "..........................................................",
+      "..........................................................",
+      "..................................................*.......",
+      "..............*................*..........................",
+      "............CC.C..............C.CC............CCC.........",
+      "....C....................................C.C.....###......",
+      "..P...S..............c....S............c......######..F...",
+      "#########..........#########.........#####################",
+      "#########..........#########.........#####################",
+      "#########^^^^^^^^^^#########^^^^^^^^^#####################",
+    ]
+  },
+  {
+    name: "Watch the Pattern",
+    tip: "Bugs walk the same loop every time. Spot the loop, find your window.",
+    palette: {"skyTop":"#63b6d4","skyBottom":"#f0f2d6","sun":"#fff2b8","sunGlow":"rgba(255,240,180,.35)","far":"#b3c5d0","mid":"#84a5b4","hill":"#5e9285","cloud":"#eaf5fb","block":"#6b7c91","blockLight":"#93a5ba","blockDark":"#55657a","grass":"#79b567","grassDark":"#3f8a56","plank":"#b9763a","plankLight":"#e0a15a","plankDark":"#8a5427","spike":"#3c4658","spikeLight":"#b9c6d8","stars":false},
+    movers: [],
+    hints: [],
+    prompt: {"q":"Patrolling bugs walk the same loop again and again. How did you get past them?","options":[{"t":"Watched their loop, then moved through the gap in their pattern","r":"Yes \u2014 patterns are promises. Once you see the loop, you know when it is safe."},{"t":"Raced them and hoped for the best","r":"Racing a pattern usually means meeting it head-on. Pause, watch one loop, then go."},{"t":"Tried lots of timings until one worked","r":"Trying again is how we learn! Next time, watch first \u2014 you might spot the safe window right away."}]},
+    rows: [
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      ".............................*..................................",
+      "............*......C........C.C..CC......................*......",
+      "........CC........C.C...CC...E.............CC..CC...............",
+      "......C....................#####....................C...C..C....",
+      "..P.S.........E.......c.^^S#####.....c..S..^^................F..",
+      "########..########...############..############..###############",
+      "########..########...############..############..###############",
+      "########..########...############..############..###############",
+    ]
+  },
+  {
+    name: "Easy Coins?",
+    tip: "Coins are optional. A fall costs a try. Choose what a coin is worth.",
+    palette: {"skyTop":"#6cb4d8","skyBottom":"#ffe9c2","sun":"#fff0b0","sunGlow":"rgba(255,225,160,.45)","far":"#d2c3ba","mid":"#b39a94","hill":"#8a7a78","cloud":"#eaf5fb","block":"#6b7c91","blockLight":"#93a5ba","blockDark":"#55657a","grass":"#8eb35f","grassDark":"#648a44","plank":"#b9763a","plankLight":"#e0a15a","plankDark":"#8a5427","spike":"#3c4658","spikeLight":"#b9c6d8","stars":false},
+    movers: [],
+    hints: [],
+    prompt: {"q":"Some coins sat right above the spikes. What did you decide?","options":[{"t":"Grabbed every coin, no matter what","r":"Greedy coins cost tries! Retrying is fine, but ask: is this coin worth the fall?"},{"t":"Skipped the risky ones \u2014 or planned exactly how to grab them safely","r":"Smart. Optional coins are a choice, not a test. Take them only when the plan is solid."},{"t":"Couldn't decide, so I rushed in","r":"When a choice feels confusing, pause and look for the safe route first. Coins can wait."}]},
+    rows: [
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      "................................................................",
+      ".........................*................*.....................",
+      ".............*..................................................",
+      ".........................................CCC....................",
+      "......C....CC...C....C....CC.......C...C........C..C...C........",
+      "..P.S...c..^^###^^###^^###^^.c..S........###...............F....",
+      "################################################################",
+      "################################################################",
+      "################################################################",
+    ]
+  },
+  {
+    name: "Two Roads",
+    tip: "Cracked planks fall a moment after you step on them. Slow roads are still roads.",
+    palette: {"skyTop":"#5a7fb8","skyBottom":"#ffc79a","sun":"#ffe1a1","sunGlow":"rgba(255,200,140,.45)","far":"#d79a9a","mid":"#b06f7e","hill":"#7c4f66","cloud":"#ffe7dc","block":"#7a6f86","blockLight":"#a597b3","blockDark":"#5f5670","grass":"#8f9a52","grassDark":"#6a7440","plank":"#b9763a","plankLight":"#e0a15a","plankDark":"#8a5427","spike":"#3c4658","spikeLight":"#b9c6d8","stars":false},
+    movers: [],
+    hints: [{"x":6.6,"text":"Cracked planks fall a moment after you step on them \u2014 keep moving!"}],
+    prompt: {"q":"One road was fast but crumbled. The other was longer and solid. What did you choose?","options":[{"t":"The crumbling bridge \u2014 and I kept moving","r":"Fast and focused! Cracked planks reward a steady run but punish a pause. High risk, high speed."},{"t":"The longer, solid road","r":"Slow and sure is a real strategy. You traded time for safety \u2014 and still reached the flag."},{"t":"I tried one, fell, then switched to the other","r":"That's strategy too: try, notice, adapt. Knowing when to change plans is a superpower."}]},
+    rows: [
+      "..................................................",
+      "..................................................",
+      "..................................................",
+      "..................................................",
+      "..................................................",
+      "...............*..................................",
+      "..............CC....CC............................",
+      "..................................................",
+      "..........C.*####*.####...........................",
+      "...............................CC....C.C..........",
+      ".......C.###C.C.C.C.C.....................C.......",
+      "..P..S..................c..S...^^....###.....F....",
+      "##########KKKKKKKKKKKK############################",
+      "##########............############################",
+      "##########............############################",
+    ]
+  },
+  {
+    name: "The Long Climb",
+    tip: "Everything you have practised, all at once. Look, wait, then move.",
+    palette: {"skyTop":"#2c3a6b","skyBottom":"#f4a98c","sun":"#ffd9a0","sunGlow":"rgba(255,205,150,.45)","far":"#7a6fa3","mid":"#564c86","hill":"#3b3568","cloud":"#b9a6d6","block":"#5b638c","blockLight":"#8f97c4","blockDark":"#454c70","grass":"#5fae86","grassDark":"#3d7d63","plank":"#b9763a","plankLight":"#e0a15a","plankDark":"#8a5427","spike":"#2c3048","spikeLight":"#cfd6ee","stars":true},
+    movers: [{"x1":26,"y1":12,"x2":33,"y2":12,"w":3,"speed":88}],
+    hints: [{"x":40.4,"text":"Cracked planks ahead \u2014 keep moving and don\u2019t stop!"}],
+    prompt: {"q":"You reached the summit! What helped most when the mountain got tricky?","options":[{"t":"I slowed down and watched before moving","r":"That's the whole climb in one sentence: look, wait, then move."},{"t":"I kept trying until I found a way","r":"Persistence is half the summit. The other half is pausing to notice what went wrong."},{"t":"I picked the safer route when the risky one wasn't worth it","r":"Good judgment. Not every coin is worth the fall \u2014 in games or in real life."}]},
+    rows: [
+      "................................................................................................",
+      "................................................................................................",
+      "................................................................................................",
+      "................................................................................................",
+      "................................................................................................",
+      "................................................................................................",
+      "................................................................................................",
+      "...................................................................................*............",
+      "...............................*...............*..............C....*..............C.C...........",
+      ".........CC......CC..........CC..........................CC..C.C.......CC.......................",
+      ".......C................C............C......C.C.C..........C.........C.........C..###...C.C.....",
+      "..P..S........E......c.S..............c................S.^^.c......E.......c..S.............F...",
+      "#########..######..#######..........#######KKKKKKKK###########..#######..#######################",
+      "#########..######..#######..........#######........###########..#######..#######################",
+      "#########..######..#######..........#######........###########..#######..#######################",
+    ]
+  }
+];
+
+'use strict';
+
+// =====================================================================
+//  PIP'S CLIMB — a small mountain platformer about looking, waiting,
+//  and trying again.  Single file, offline, keyboard only.
+// =====================================================================
+
+// ---------- Constants ----------
+const VIEW_W = 960, VIEW_H = 540, TILE = 36, ROWS = 15;
+const PW = 22, PH = 28;                 // Pip's hitbox
+const GRAV = 2150, MOVE = 225, JUMP_V = 730, JUMP_CUT = 400, MAX_FALL = 940;
+const ACC_GROUND = 2600, ACC_AIR = 1700, FRIC_GROUND = 3000, FRIC_AIR = 320;
+const COYOTE = 0.10, JUMP_BUFFER = 0.12;
+const BUG_SPEED = 58, BUG_W = 26, BUG_H = 22;
+const CRUMBLE_SHAKE = 0.50, CRUMBLE_RESPAWN = 3.2;
+const CALM_TIME = 1.3, CALM_RADIUS = 56;
+const SAVE_KEY = 'pips-climb-save-v1';
+const FONT = '"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+
+// ---------- DOM ----------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const stage = document.getElementById('stage');
+const overlay = document.getElementById('overlay');
+const hud = document.getElementById('hud');
+const hudEls = {
+  title: document.getElementById('hud-title'),
+  coins: document.getElementById('hud-coins'),
+  stars: document.getElementById('hud-stars'),
+  calm: document.getElementById('hud-calm'),
+  tries: document.getElementById('hud-tries'),
+  time: document.getElementById('hud-time'),
+  muted: document.getElementById('hud-muted')
+};
+
+// ---------- Small helpers ----------
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+function moveToward(v, target, maxDelta) {
+  if (Math.abs(target - v) <= maxDelta) return target;
+  return v + Math.sign(target - v) * maxDelta;
+}
+function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+function fmtTime(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + pad2(s); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function roundRectPath(c, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+function circleHitsRect(cx, cy, cr, rx, ry, rw, rh) {
+  const nx = clamp(cx, rx, rx + rw), ny = clamp(cy, ry, ry + rh);
+  const dx = cx - nx, dy = cy - ny;
+  return dx * dx + dy * dy <= cr * cr;
+}
+function starPath(c, cx, cy, outer, inner, points, rot) {
+  c.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = (rot || 0) + i * Math.PI / points - Math.PI / 2;
+    const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+    if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+  }
+  c.closePath();
+}
+
+// ---------- Save data ----------
+function defaultSave() { return { unlocked: 1, best: {}, muted: false }; }
+let save = defaultSave();
+let muted = false;
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') {
+        save = Object.assign(defaultSave(), p);
+        if (!save.best || typeof save.best !== 'object') save.best = {};
+        save.unlocked = clamp(parseInt(save.unlocked, 10) || 1, 1, LEVELS.length);
+      }
+    }
+  } catch (e) { /* storage unavailable — play without saving */ }
+  muted = !!save.muted;
+}
+function persist() {
+  save.muted = muted;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
+}
+function resetProgress() {
+  const m = muted;
+  save = defaultSave(); muted = m; save.unlocked = 1; persist();
+}
+function continueLevelNumber() {
+  const unlocked = clamp(save.unlocked || 1, 1, LEVELS.length);
+  for (let n = 1; n <= unlocked; n++) { if (!save.best[n - 1]) return n; }
+  return 1;
+}
+function recordBest(L) {
+  const idx = L.index;
+  const b = save.best[idx] || {};
+  b.time = Math.min(b.time == null ? Infinity : b.time, L.levelTime);
+  b.tries = Math.min(b.tries == null ? Infinity : b.tries, L.tries);
+  b.coins = Math.max(b.coins || 0, L.coinsGot);
+  b.stars = Math.max(b.stars || 0, L.starsGot);
+  b.calm = Math.max(b.calm || 0, L.calm);
+  b.coinTotal = L.coinTotal; b.starTotal = L.starTotal; b.signTotal = L.signTotal;
+  save.best[idx] = b;
+  save.unlocked = Math.max(save.unlocked || 1, Math.min(LEVELS.length, idx + 2));
+  persist();
+}
+
+// ---------- Audio (tiny synth, no files) ----------
+let audioCtx = null, audioMaster = null;
+function ensureAudio() {
+  if (muted) return;
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      audioMaster = audioCtx.createGain();
+      audioMaster.gain.value = 0.45;
+      audioMaster.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) { audioCtx = null; }
+}
+function tone(freq, startIn, dur, type, vol, slideTo) {
+  if (!audioCtx || muted) return;
+  try {
+    const t0 = audioCtx.currentTime + Math.max(0, startIn);
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type || 'square';
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.05, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(audioMaster);
+    osc.start(t0); osc.stop(t0 + dur + 0.03);
+  } catch (e) { /* audio is optional */ }
+}
+function sfx(name) {
+  if (muted) return;
+  ensureAudio();
+  if (!audioCtx) return;
+  switch (name) {
+    case 'jump': tone(420, 0, 0.13, 'square', 0.035, 700); break;
+    case 'coin': tone(988, 0, 0.07, 'triangle', 0.06); tone(1319, 0.06, 0.12, 'triangle', 0.055); break;
+    case 'star': [660, 880, 1100, 1320].forEach((f, i) => tone(f, i * 0.07, 0.16, 'triangle', 0.075)); break;
+    case 'calm': tone(523, 0, 0.22, 'sine', 0.07); tone(784, 0.12, 0.35, 'sine', 0.06); break;
+    case 'checkpoint': tone(587, 0, 0.1, 'triangle', 0.06); tone(880, 0.09, 0.22, 'triangle', 0.06); break;
+    case 'hurt': tone(220, 0, 0.14, 'sawtooth', 0.045, 110); tone(160, 0.12, 0.2, 'sawtooth', 0.04, 70); break;
+    case 'land': tone(140, 0, 0.05, 'sine', 0.03); break;
+    case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.105, i === 4 ? 0.42 : 0.2, 'triangle', 0.07)); break;
+    case 'select': tone(660, 0, 0.06, 'triangle', 0.04); break;
+  }
+}
+
+// ---------- Input ----------
+const keys = { left: false, right: false, jump: false };
+
+// ---------- Game state ----------
+let state = 'title';          // title | scout | play | finishing | complete | summary
+let L = null;                 // current parsed level (runtime)
+let player = null;
+let levelIndex = 0;
+let camX = 0;
+let worldTime = 0;            // advances during scout/play/finishing (drives movers)
+let bgTime = 0;               // always advances (sky, clouds)
+let shake = 0;
+let finishTimer = 0;
+let paused = false;
+let scoutT = 0, scoutDur = 0, scoutMax = 0;
+let hintToast = null;         // { text, t }
+let reflectChoice = null;
+let titleResetArm = 0;
+let frames = 0, lastTs = 0, acc = 0;
+
+// ---------- Level parsing ----------
+function moverPos(m, time) {
+  // Steady glide from A to B, a calm pause at each end, then back again.
+  const dwell = m.dwell || 0, travel = Math.max(0.01, m.period / 2 - dwell);
+  let local = (time + (m.phase || 0) * m.period) % m.period;
+  if (local < 0) local += m.period;
+  let s;
+  if (local < dwell) s = 0;
+  else if (local < dwell + travel) s = (local - dwell) / travel;
+  else if (local < dwell * 2 + travel) s = 1;
+  else s = clamp(1 - (local - dwell * 2 - travel) / travel, 0, 1);
+  return { x: m.ax + (m.bx - m.ax) * s, y: m.ay + (m.by - m.ay) * s };
+}
+
+function parseLevel(def, index) {
+  const width = Math.max(...def.rows.map(r => r.length));
+  const rawRows = def.rows.map(r => (r + '.'.repeat(width)).slice(0, width));
+  while (rawRows.length < ROWS) rawRows.unshift('.'.repeat(width));
+  const rows = rawRows.slice(-ROWS);
+  const L = {
+    def, index, w: width, pixelW: width * TILE, rows, pal: def.palette,
+    coins: [], coinTotal: 0, starTotal: 0,
+    signs: [], signTotal: 0,
+    checkpoints: [],
+    enemies: [], crumbles: [], crumbleMap: new Map(),
+    movers: [], spikes: [],
+    goal: null, spawn: null,
+    levelTime: 0, tries: 0, calm: 0, coinsGot: 0, starsGot: 0,
+    particles: [], floats: [],
+    hints: (def.hints || []).map(h => ({ x: h.x, text: h.text, shown: false })),
+    hintIdx: 0,
+    finished: false
+  };
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < width; c++) {
+      const ch = rows[r][c];
+      if (ch === '.') continue;
+      const cx = c * TILE + TILE / 2, baseY = (r + 1) * TILE;
+      if (ch === 'C' || ch === '*') {
+        L.coins.push({ x: cx, y: r * TILE + TILE / 2, star: ch === '*', taken: false, phase: c * 0.7 + r * 1.9 });
+        if (ch === '*') L.starTotal++; else L.coinTotal++;
+      } else if (ch === 'S') {
+        L.signs.push({ x: cx, baseY, timer: 0, done: false, pop: 0 });
+      } else if (ch === 'c') {
+        L.checkpoints.push({ x: cx, baseY, active: false, pop: 0 });
+      } else if (ch === 'F') {
+        L.goal = { x: cx, baseY, reached: false };
+      } else if (ch === 'P') {
+        L.spawn = { x: cx - PW / 2, y: baseY - PH - 0.01 };
+      } else if (ch === 'E') {
+        const bw = BUG_W, bh = BUG_H;
+        L.enemies.push({ x: cx - bw / 2, y: baseY - bh, w: bw, h: bh, baseY, startX: cx - bw / 2, dir: -1, t: c * 0.6, speed: BUG_SPEED });
+      } else if (ch === 'K') {
+        const k = { c, r, x: c * TILE, y: r * TILE, state: 'idle', timer: 0, fallY: 0, fallV: 0, alpha: 1, idleT: 0 };
+        L.crumbles.push(k); L.crumbleMap.set(c + ',' + r, k);
+      } else if (ch === '^') {
+        L.spikes.push({ x: c * TILE + 6, y: r * TILE + 12, w: TILE - 12, h: TILE - 12 });
+      }
+    }
+  }
+  L.signTotal = L.signs.length;
+  (def.movers || []).forEach((m) => {
+    const dist = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) * TILE;
+    const travel = Math.max(0.35, dist / m.speed);
+    const dwell = 0.9;                                   // rest at each end so boarding is calm
+    const mv = {
+      ax: m.x1 * TILE, ay: m.y1 * TILE, bx: m.x2 * TILE, by: m.y2 * TILE,
+      w: m.w * TILE, h: 14, speed: m.speed, travel, dwell,
+      period: 2 * (travel + dwell),
+      phase: m.phase || 0
+    };
+    const p0 = moverPos(mv, 0);
+    mv.x = p0.x; mv.y = p0.y; mv.prevX = p0.x; mv.prevY = p0.y; mv.dx = 0; mv.dy = 0;
+    L.movers.push(mv);
+  });
+  if (!L.spawn) L.spawn = { x: 2 * TILE, y: 11 * TILE };
+  if (!L.goal) L.goal = { x: (width - 3) * TILE, baseY: 12 * TILE, reached: false };
+  return L;
+}
+
+function makePlayer(spawn) {
+  return {
+    x: spawn.x, y: spawn.y, w: PW, h: PH, vx: 0, vy: 0,
+    onGround: false, coyote: 0, jumpBuf: 0, face: 1, standingOn: null,
+    anim: 0, blink: 0, jumpHeld: false
+  };
+}
+
+// ---------- Tile helpers ----------
+function tileAt(tx, ty) {
+  if (ty < 0 || ty >= ROWS || tx < 0 || tx >= L.w) return '.';
+  return L.rows[ty][tx];
+}
+function crumbleAt(tx, ty) {
+  if (ty < 0 || ty >= ROWS || tx < 0 || tx >= L.w) return null;
+  return L.crumbleMap.get(tx + ',' + ty) || null;
+}
+function solidAt(tx, ty) {
+  if (tx < 0 || tx >= L.w) return true;        // level edges are walls
+  if (ty < 0 || ty >= ROWS) return false;
+  const ch = L.rows[ty][tx];
+  if (ch === '#') return true;
+  if (ch === 'K') { const k = L.crumbleMap.get(tx + ',' + ty); return !!k && k.state !== 'gone'; }
+  return false;
+}
+function groundSolidAt(tx, ty) {                 // for bug feet and support checks
+  if (tx < 0 || tx >= L.w || ty < 0 || ty >= ROWS) return false;
+  const ch = L.rows[ty][tx];
+  return ch === '#';
+}
+
+// ---------- Starting / restarting levels ----------
+function startLevel(idx, skipScout) {
+  levelIndex = clamp(idx, 0, LEVELS.length - 1);
+  L = parseLevel(LEVELS[levelIndex], levelIndex);
+  player = makePlayer(L.spawn);
+  worldTime = 0; paused = false; shake = 0; finishTimer = 0; hintToast = null;
+  reflectChoice = null; titleResetArm = 0;
+  scoutMax = Math.max(0, L.pixelW - VIEW_W);
+  overlay.classList.add('hidden'); overlay.innerHTML = '';
+  hud.classList.remove('hidden');
+  if (skipScout) {
+    beginPlay();
+  } else {
+    state = 'scout'; scoutT = 0;
+    scoutDur = Math.min(4.6, Math.max(1.9, scoutMax / 560));
+    camX = 0;
+  }
+  updateHud(true);
+}
+function beginPlay() {
+  state = 'play';
+  L.levelTime = 0; paused = false;
+  camX = clamp(player.x + PW / 2 - VIEW_W * 0.42, 0, scoutMax);
+  updateHud(true);
+}
+
+// =====================================================================
+//  UPDATE — physics, hazards, collectibles, checkpoints, goal
+// =====================================================================
+
+let hurtFlash = 0;
+
+function addParticle(p) { if (L.particles.length < 280) L.particles.push(p); }
+function burst(x, y, color, n, opts) {
+  opts = opts || {};
+  const spd = opts.speed || 130, grav = opts.gravity == null ? 420 : opts.gravity;
+  for (let i = 0; i < n; i++) {
+    const a = (opts.angle != null ? opts.angle + (Math.random() - 0.5) * (opts.spread || Math.PI * 2) : Math.random() * Math.PI * 2);
+    const s = spd * (0.35 + Math.random() * 0.75);
+    const life = (opts.life || 0.55) * (0.65 + Math.random() * 0.6);
+    addParticle({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (opts.up || 0),
+      life, max: life, size: (opts.size || 3.2) * (0.6 + Math.random() * 0.8),
+      color, gravity: grav, shape: opts.shape || 'circle', rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 10
+    });
+  }
+}
+function floatText(x, y, text, color) {
+  if (L.floats.length > 16) L.floats.shift();
+  L.floats.push({ x, y, text, color: color || '#fff3d6', life: 1.25, max: 1.25 });
+}
+function updateParticles(dt) {
+  if (!L) return;
+  for (const p of L.particles) {
+    p.vy += p.gravity * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+    p.life -= dt;
+  }
+  L.particles = L.particles.filter(p => p.life > 0);
+  for (const f of L.floats) { f.y -= 30 * dt; f.life -= dt; }
+  L.floats = L.floats.filter(f => f.life > 0);
+  for (const s of L.signs) if (s.pop > 0) s.pop -= dt;
+  for (const c of L.checkpoints) if (c.pop > 0) c.pop -= dt;
+}
+
+function updateMovers(dt) {
+  for (const m of L.movers) {
+    m.prevX = m.x; m.prevY = m.y;
+    const p = moverPos(m, worldTime);
+    m.x = p.x; m.y = p.y;
+    m.dx = m.x - m.prevX; m.dy = m.y - m.prevY;
+  }
+}
+
+function playerCx() { return player.x + player.w / 2; }
+
+function hurtPlayer() {
+  if (state !== 'play') return;
+  const cx = playerCx(), cy = player.y + player.h / 2;
+  burst(cx, cy, '#ff7a7a', 14, { speed: 150, life: 0.5, gravity: 300 });
+  burst(cx, cy, '#ffd166', 8, { speed: 110, life: 0.45, gravity: 200 });
+  L.tries++;
+  sfx('hurt');
+  shake = 0.38; hurtFlash = 0.22;
+  // reset bugs and cracked planks, keep coins / checkpoints / calm moments
+  for (const e of L.enemies) { e.x = e.startX; e.dir = -1; e.y = e.baseY - e.h; e.t = 0; }
+  for (const k of L.crumbles) { k.state = 'idle'; k.timer = 0; k.fallY = 0; k.fallV = 0; k.alpha = 1; k.idleT = 0; }
+  player.x = L.spawn.x; player.y = L.spawn.y;
+  player.vx = 0; player.vy = 0; player.onGround = false;
+  player.coyote = 0; player.jumpBuf = 0; player.standingOn = null;
+  player.face = 1; player.blink = 0.75;
+  camX = clamp(player.x + PW / 2 - VIEW_W * 0.42, 0, scoutMax);
+  updateHud();
+}
+
+function resolvePlayerTilesX() {
+  const r0 = Math.floor(player.y / TILE);
+  const r1 = Math.floor((player.y + PH - 0.01) / TILE);
+  if (player.vx > 0) {
+    const tx = Math.floor((player.x + PW - 0.01) / TILE);
+    for (let ty = r0; ty <= r1; ty++) {
+      if (solidAt(tx, ty)) { player.x = tx * TILE - PW; player.vx = 0; break; }
+    }
+  } else if (player.vx < 0) {
+    const tx = Math.floor(player.x / TILE);
+    for (let ty = r0; ty <= r1; ty++) {
+      if (solidAt(tx, ty)) { player.x = (tx + 1) * TILE; player.vx = 0; break; }
+    }
+  }
+}
+function resolvePlayerTilesY() {
+  const c0 = Math.floor(player.x / TILE);
+  const c1 = Math.floor((player.x + PW - 0.01) / TILE);
+  if (player.vy > 0) {
+    const ty = Math.floor((player.y + PH - 0.01) / TILE);
+    for (let tx = c0; tx <= c1; tx++) {
+      if (solidAt(tx, ty)) {
+        // choose the highest (smallest y) collision among columns to stay on top
+        player.y = ty * TILE - PH; player.vy = 0; player.onGround = true; break;
+      }
+    }
+  } else if (player.vy < 0) {
+    const ty = Math.floor(player.y / TILE);
+    for (let tx = c0; tx <= c1; tx++) {
+      if (solidAt(tx, ty)) { player.y = (ty + 1) * TILE; player.vy = 0; break; }
+    }
+  }
+}
+
+function updateCrumbles(dt) {
+  for (const k of L.crumbles) {
+    if (k.state === 'shaky') {
+      k.timer -= dt;
+      if (k.timer <= 0) {
+        k.state = 'gone'; k.fallY = 0; k.fallV = 0; k.alpha = 1; k.idleT = 0;
+        burst(k.x + TILE / 2, k.y + TILE / 2, '#d79a5b', 8, { speed: 90, life: 0.5, gravity: 500 });
+      }
+    } else if (k.state === 'gone') {
+      k.idleT += dt;
+      k.fallV = Math.min(900, k.fallV + 1500 * dt);
+      k.fallY += k.fallV * dt;
+      k.alpha = Math.max(0, k.alpha - dt * 0.9);
+      if (k.idleT >= CRUMBLE_RESPAWN) {
+        const overlaps = player.x + PW > k.x + 1 && player.x < k.x + TILE - 1 && player.y + PH > k.y + 1 && player.y < k.y + TILE - 1;
+        if (!overlaps) { k.state = 'idle'; k.timer = 0; k.fallY = 0; k.fallV = 0; k.alpha = 1; k.idleT = 0; }
+      }
+    }
+  }
+}
+
+function updateEnemies(dt) {
+  for (const e of L.enemies) {
+    e.t += dt;
+    const nx = e.x + e.dir * e.speed * dt;
+    const frontX = e.dir > 0 ? nx + e.w + 1 : nx - 1;
+    const wall = solidAt(Math.floor(frontX / TILE), Math.floor((e.baseY - 6) / TILE));
+    const groundAhead = groundSolidAt(Math.floor(frontX / TILE), Math.floor((e.baseY + 4) / TILE));
+    if (wall || !groundAhead) e.dir *= -1; else e.x = nx;
+  }
+}
+
+function updatePlay(dt) {
+  // ----- timers -----
+  if (hintToast) { hintToast.t -= dt; if (hintToast.t <= 0) hintToast = null; }
+  if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt);
+  if (player.blink > 0) player.blink = Math.max(0, player.blink - dt);
+
+  // ----- moving platforms -----
+  updateMovers(dt);
+  if (player.standingOn) { player.x += player.standingOn.dx; player.y += player.standingOn.dy; }
+  player.standingOn = null;
+
+  // ----- horizontal input -----
+  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (dir !== 0) {
+    const acc = player.onGround ? ACC_GROUND : ACC_AIR;
+    player.vx = moveToward(player.vx, dir * MOVE, acc * dt);
+    player.face = dir;
+  } else {
+    player.vx = moveToward(player.vx, 0, (player.onGround ? FRIC_GROUND : FRIC_AIR) * dt);
+  }
+  player.anim += dt * (0.5 + Math.abs(player.vx) / MOVE);
+
+  // ----- jump (buffered, with coyote time) -----
+  if (player.jumpBuf > 0) player.jumpBuf = Math.max(0, player.jumpBuf - dt);
+  if (player.jumpBuf > 0 && (player.onGround || player.coyote > 0)) {
+    player.vy = -JUMP_V; player.onGround = false; player.coyote = 0; player.jumpBuf = 0;
+    player.jumpHeld = true; player.standingOn = null;
+    sfx('jump');
+    burst(playerCx(), player.y + PH, '#dfe9f5', 5, { speed: 45, life: 0.3, gravity: 60, up: 10, size: 2.4, angle: -Math.PI / 2, spread: Math.PI * 1.3 });
+  }
+  if (!keys.jump && player.vy < -JUMP_CUT) player.vy = -JUMP_CUT;
+
+  // ----- gravity -----
+  const wasGround = player.onGround;
+  player.vy = Math.min(MAX_FALL, player.vy + GRAV * dt);
+  player.onGround = false;
+
+  // ----- horizontal move + tile collisions -----
+  player.x += player.vx * dt;
+  if (player.x < 0) { player.x = 0; if (player.vx < 0) player.vx = 0; }
+  if (player.x + PW > L.pixelW) { player.x = L.pixelW - PW; if (player.vx > 0) player.vx = 0; }
+  resolvePlayerTilesX();
+
+  // ----- vertical move + collisions -----
+  const yBefore = player.y;
+  player.y += player.vy * dt;
+  resolvePlayerTilesY();
+  const prevBottom = yBefore + PH;
+
+  // ----- one-way landing on moving platforms -----
+  if (!player.onGround && player.vy >= 0) {
+    for (const m of L.movers) {
+      const overlapX = player.x + PW > m.x + 2 && player.x < m.x + m.w - 2;
+      if (overlapX && prevBottom <= m.y + 3 && player.y + PH >= m.y) {
+        player.y = m.y - PH; player.vy = 0; player.onGround = true; player.standingOn = m;
+        break;
+      }
+    }
+  }
+
+  if (player.onGround) {
+    if (!wasGround) {
+      sfx('land');
+      burst(playerCx(), player.y + PH, '#e7eef8', 4, { speed: 38, life: 0.25, gravity: 70, up: 6, size: 2, angle: -Math.PI / 2, spread: Math.PI * 1.2 });
+    }
+    player.coyote = COYOTE;
+  } else {
+    player.coyote = Math.max(0, player.coyote - dt);
+  }
+
+  // ----- cracked planks: start breaking the ones we stand on -----
+  if (player.onGround) {
+    const footRow = Math.floor((player.y + PH + 2) / TILE);
+    const fL = Math.floor((player.x + 3) / TILE), fR = Math.floor((player.x + PW - 3) / TILE);
+    for (let c = fL; c <= fR; c++) {
+      const k = crumbleAt(c, footRow);
+      if (k && k.state === 'idle') { k.state = 'shaky'; k.timer = CRUMBLE_SHAKE; }
+    }
+  }
+  updateCrumbles(dt);
+  updateEnemies(dt);
+
+  // ----- hazards: spikes -----
+  const hx = player.x + 3, hy = player.y + 4, hw = PW - 6, hh = PH - 5;
+  for (const s of L.spikes) {
+    if (hx + hw > s.x && hx < s.x + s.w && hy + hh > s.y && hy < s.y + s.h) { hurtPlayer(); return; }
+  }
+  // ----- hazards: bugs (any touch) -----
+  for (const e of L.enemies) {
+    if (player.x + PW - 2 > e.x + 4 && player.x + 2 < e.x + e.w - 4 && player.y + PH > e.y + 4 && player.y + 2 < e.y + e.h) {
+      hurtPlayer(); return;
+    }
+  }
+  // ----- falling out of the world -----
+  if (player.y > VIEW_H + 50) { hurtPlayer(); return; }
+
+  // ----- collectibles -----
+  const prx = player.x, pry = player.y, prw = PW, prh = PH;
+  for (const c of L.coins) {
+    if (c.taken) continue;
+    const rad = c.star ? 15 : 12;
+    if (circleHitsRect(c.x, c.y, rad, prx - 2, pry - 2, prw + 4, prh + 4)) {
+      c.taken = true;
+      if (c.star) {
+        L.starsGot++;
+        sfx('star');
+        burst(c.x, c.y, '#ff7ab8', 14, { speed: 160, life: 0.6, gravity: 260 });
+        burst(c.x, c.y, '#ffe08a', 8, { speed: 120, life: 0.5, gravity: 200 });
+        floatText(c.x, c.y - 10, 'Star Coin!', '#ffb6d9');
+      } else {
+        L.coinsGot++;
+        sfx('coin');
+        burst(c.x, c.y, '#ffe08a', 7, { speed: 110, life: 0.42, gravity: 260, size: 2.6 });
+      }
+    }
+  }
+
+  // ----- think signs (calm moments) -----
+  const pcx = playerCx();
+  for (const s of L.signs) {
+    if (s.done) continue;
+    const near = Math.abs(pcx - s.x) <= CALM_RADIUS &&
+      player.onGround && Math.abs(player.vx) < 8 && dir === 0 &&
+      (player.y + PH) >= s.baseY - 80 && (player.y + PH) <= s.baseY + 14;
+    if (near) {
+      s.timer += dt;
+      if (s.timer >= CALM_TIME) {
+        s.done = true; s.pop = 0.5; s.timer = CALM_TIME;
+        L.calm++;
+        sfx('calm');
+        burst(s.x, s.baseY - 34, '#ffe08a', 12, { speed: 85, life: 0.8, gravity: -40, up: 20 });
+        floatText(s.x, s.baseY - 56, 'Calm +1', '#ffe08a');
+      }
+    } else {
+      s.timer = Math.max(0, s.timer - dt * 2.2);
+    }
+  }
+
+  // ----- checkpoints -----
+  for (const cp of L.checkpoints) {
+    if (cp.active) continue;
+    if (Math.abs(pcx - cp.x) < 20 && player.y + PH >= cp.baseY - 80 && player.y + PH <= cp.baseY + 14) {
+      cp.active = true; cp.pop = 0.5;
+      L.spawn = { x: cp.x - PW / 2, y: cp.baseY - PH - 0.5 };
+      sfx('checkpoint');
+      burst(cp.x, cp.baseY - 40, '#7fe3d4', 12, { speed: 100, life: 0.6, gravity: -60, up: 30 });
+      floatText(cp.x, cp.baseY - 64, 'Checkpoint!', '#9bf3e6');
+    }
+  }
+
+  // ----- hints -----
+  for (const h of L.hints) {
+    if (!h.shown && Math.abs(pcx / TILE - h.x) <= 2.6) {
+      h.shown = true; hintToast = { text: h.text, t: 4.8 };
+      break;
+    }
+  }
+
+  // ----- summit flag -----
+  if (!L.goal.reached && Math.abs(pcx - L.goal.x) < 24 && player.y + PH >= L.goal.baseY - 112 && player.y + PH <= L.goal.baseY + 16) {
+    L.goal.reached = true;
+    beginFinishing();
+    return;
+  }
+
+  // ----- particles, floats, camera -----
+  updateParticles(dt);
+  const target = clamp(pcx - VIEW_W * 0.42, 0, scoutMax);
+  camX += (target - camX) * (1 - Math.exp(-9 * dt));
+  if (Math.abs(target - camX) < 0.1) camX = target;
+}
+
+function beginFinishing() {
+  state = 'finishing';
+  finishTimer = 1.0;
+  player.vx = 0; player.vy = 0;
+  keys.left = keys.right = keys.jump = false;
+  recordBest(L);
+  sfx('win');
+  const gx = L.goal.x, gy = L.goal.baseY - 96;
+  const cols = ['#7fe3d4', '#ffcf3f', '#ff7ab8', '#9bf3e6', '#ffe08a', '#ff9f6e'];
+  for (let i = 0; i < 46; i++) {
+    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.0;
+    const s = 170 + Math.random() * 220;
+    addParticle({
+      x: gx + (Math.random() - 0.5) * 30, y: gy + (Math.random() - 0.5) * 20,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1.3 + Math.random() * 0.5, max: 1.8,
+      size: 3 + Math.random() * 3, color: cols[i % cols.length], gravity: 420, shape: 'rect',
+      rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 14
+    });
+  }
+  updateHud();
+}
+
+function update(dt) {
+  if (state === 'scout') {
+    worldTime += dt; scoutT += dt;
+    updateMovers(dt); updateParticles(dt);
+    const u = clamp(scoutT / scoutDur, 0, 1);
+    const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    camX = scoutMax * ease;
+    player.anim += dt * 2;
+    if (scoutT >= scoutDur) beginPlay();
+    return;
+  }
+  if (state === 'play') {
+    worldTime += dt; L.levelTime += dt;
+    updatePlay(dt);
+    if (state === 'play') updateHud();
+    return;
+  }
+  if (state === 'finishing') {
+    worldTime += dt;
+    finishTimer -= dt;
+    updateParticles(dt);
+    if (finishTimer <= 0) showCompleteOverlay();
+  }
+}
+
+// =====================================================================
+//  RENDER — sky, mountains, tiles, characters, effects, canvas overlays
+// =====================================================================
+
+function drawCloud(x, y, s, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  const blobs = [
+    [x, y, 34 * s, 15 * s],
+    [x - 28 * s, y + 5 * s, 22 * s, 11 * s],
+    [x + 30 * s, y + 5 * s, 24 * s, 12 * s],
+    [x + 8 * s, y - 10 * s, 22 * s, 14 * s]
+  ];
+  for (const b of blobs) {
+    ctx.beginPath(); ctx.ellipse(b[0], b[1], b[2], b[3], 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawRidge(camX, parallax, baseY, amp, seed, color, sharp) {
+  ctx.beginPath();
+  ctx.moveTo(0, VIEW_H);
+  const step = 10;
+  for (let sx = -step; sx <= VIEW_W + step; sx += step) {
+    const wx = sx + camX * parallax;
+    const a = Math.abs(Math.sin(wx * 0.0036 + seed));
+    const b = Math.abs(Math.sin(wx * 0.0091 + seed * 2.3));
+    const h = Math.pow(a, sharp || 1.5) * 0.78 + Math.pow(b, 2.2) * 0.22;
+    ctx.lineTo(sx, baseY - amp * (0.18 + 0.82 * h));
+  }
+  ctx.lineTo(VIEW_W + step, VIEW_H);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function drawBackground(camX, t, pal) {
+  const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  g.addColorStop(0, pal.skyTop);
+  g.addColorStop(1, pal.skyBottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  if (pal.stars) {
+    for (let i = 0; i < 46; i++) {
+      const x = hash(i * 1.7 + 0.3) * VIEW_W;
+      const y = hash(i * 2.9 + 4.1) * 300;
+      const a = 0.25 + 0.5 * Math.abs(Math.sin(t * 0.9 + i * 1.3));
+      ctx.fillStyle = 'rgba(255,244,220,' + a.toFixed(3) + ')';
+      const s = 1 + hash(i * 5.3) * 1.6;
+      ctx.fillRect(x, y, s, s);
+    }
+  }
+
+  // sun / moon glow
+  const sunX = 770 - camX * 0.035, sunY = 120;
+  const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 150);
+  glow.addColorStop(0, pal.sunGlow);
+  glow.addColorStop(1, 'rgba(255,240,200,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(sunX - 160, sunY - 160, 320, 320);
+  ctx.fillStyle = pal.sun;
+  ctx.beginPath(); ctx.arc(sunX, sunY, 34, 0, Math.PI * 2); ctx.fill();
+
+  // clouds
+  for (let i = 0; i < 6; i++) {
+    const span = VIEW_W + 300;
+    let x = (hash(i * 3.3 + 1.2) * span - camX * 0.16 - t * (5 + i)) % span;
+    if (x < 0) x += span;
+    x -= 150;
+    const y = 48 + hash(i * 8.1 + 2.4) * 150;
+    drawCloud(x, y, 0.65 + hash(i * 4.7) * 0.65, pal.cloud);
+  }
+
+  drawRidge(camX, 0.10, 372, 205, 0.6, pal.far, 1.6);
+  drawRidge(camX, 0.24, 430, 160, 2.8, pal.mid, 1.35);
+  drawRidge(camX, 0.44, 486, 82, 5.1, pal.hill, 1.1);
+}
+
+// ---------- Title vignette ----------
+function drawTitleScene(t, pal) {
+  const gy = 474;
+  // summit flag pole and pennant at right edge
+  const fx = 852, fy = 206;
+  ctx.strokeStyle = '#f4f8ff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(fx, gy - 30); ctx.lineTo(fx, fy + 26); ctx.stroke();
+  ctx.fillStyle = '#ffcf3f';
+  ctx.beginPath(); ctx.arc(fx, fy, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7fe3d4';
+  ctx.beginPath(); ctx.moveTo(fx, fy + 10);
+  for (let i = 0; i <= 10; i++) {
+    const u = i / 10, px = fx - u * 92, py = fy + 16 + Math.sin(t * 4 + u * 5.5) * 6 * u + Math.sin(u * 3.2) * 6;
+    ctx.lineTo(px, py);
+  }
+  for (let i = 10; i >= 0; i--) {
+    const u = i / 10, px = fx - u * 92, py = fy + 50 + Math.sin(t * 4 + u * 5.5) * 6 * u + Math.sin(u * 3.2) * 6;
+    ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,243,214,0.85)';
+  ctx.beginPath(); ctx.arc(fx - 40, fy + 34, 9, 0, Math.PI * 2); ctx.fill();
+
+  // ground strip
+  ctx.fillStyle = pal.blockDark; ctx.fillRect(0, gy, VIEW_W, VIEW_H - gy);
+  ctx.fillStyle = pal.block;
+  for (let c = 0; c < 28; c++) {
+    roundRectPath(ctx, c * TILE + 1, gy + 11, TILE - 2, TILE - 2, 5); ctx.fill();
+  }
+  ctx.fillStyle = pal.grass; ctx.fillRect(0, gy, VIEW_W, 9);
+  ctx.fillStyle = pal.grassDark; ctx.fillRect(0, gy + 8, VIEW_W, 3);
+
+  // Pip waving on the left
+  drawPipAt(116, gy, 1, { t, run: 0, moving: false, onGround: true, vy: 0, wave: true });
+  // a couple of floating coins
+  const bob = Math.sin(t * 2.4) * 4;
+  drawCoinShape(190, gy - 72 + bob, t, 0.4);
+  drawCoinShape(226, gy - 104 - bob, t, 1.4);
+}
+
+// ---------- World ----------
+function drawGroundBlock(px, py, c, r) {
+  const p = L.pal;
+  const above = tileAt(c, r - 1);
+  const topOpen = above !== '#' && above !== 'K';
+  ctx.fillStyle = p.blockDark;
+  roundRectPath(ctx, px + 0.5, py + 0.5, TILE - 1, TILE - 1, 5); ctx.fill();
+  ctx.fillStyle = p.block;
+  roundRectPath(ctx, px + 1.5, py + 1.5, TILE - 3, TILE - 5, 4); ctx.fill();
+  const v = hash(c * 13.7 + r * 5.3);
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  if (v > 0.3) ctx.fillRect(px + 7, py + 17, TILE - 14, 2);
+  if (v > 0.62) ctx.fillRect(px + 19, py + 21, 2, TILE - 24);
+  if (topOpen) {
+    ctx.fillStyle = p.grass;
+    roundRectPath(ctx, px + 0.8, py + 0.2, TILE - 1.6, 10.5, 4.5); ctx.fill();
+    ctx.fillStyle = p.grassDark;
+    ctx.fillRect(px + 3, py + 8.8, TILE - 6, 2.6);
+    for (let i = 0; i < 3; i++) {
+      const bx = px + 6 + i * 10 + hash(c * 3.1 + r + i) * 4;
+      const bh = 3 + (i % 2) * 1.5 + hash(c + i) * 1.5;
+      ctx.beginPath(); ctx.moveTo(bx, py + 2); ctx.lineTo(bx + 2, py - bh); ctx.lineTo(bx + 4.4, py + 2); ctx.closePath();
+      ctx.fillStyle = p.grass; ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(px + 5, py + 13, TILE - 10, 2);
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(px + 6, py + 5, TILE - 12, 2);
+  }
+}
+
+function drawCrumbleTile(k) {
+  const p = L.pal;
+  if (k.state === 'gone') {
+    if (k.alpha > 0) {
+      const px = k.x, py = k.y + k.fallY;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, k.alpha) * 0.85;
+      drawPlankShape(px, py, p);
+      ctx.restore();
+    }
+    const wait = CRUMBLE_RESPAWN - k.idleT;
+    if (wait < 0.85) {
+      const a = 0.25 + 0.2 * Math.sin(worldTime * 12);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,236,200,' + Math.max(0, a + 0.15).toFixed(3) + ')';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, k.x + 3, k.y + 3, TILE - 6, TILE - 6, 5); ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+  let px = k.x;
+  if (k.state === 'shaky') px += Math.sin(worldTime * 75 + k.c * 2.1) * 1.7;
+  drawPlankShape(px, k.y, p);
+}
+function drawPlankShape(px, py, p) {
+  ctx.fillStyle = p.plankDark;
+  roundRectPath(ctx, px + 1, py + 1, TILE - 2, TILE - 2, 6); ctx.fill();
+  ctx.fillStyle = p.plank;
+  roundRectPath(ctx, px + 2, py + 2, TILE - 4, TILE - 6, 5); ctx.fill();
+  ctx.fillStyle = p.plankLight;
+  ctx.fillRect(px + 5, py + 4.5, TILE - 10, 4);
+  ctx.strokeStyle = p.plankDark; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(px + 8, py + 7); ctx.lineTo(px + 15, py + 15); ctx.lineTo(px + 12, py + 22); ctx.lineTo(px + 21, py + 31);
+  ctx.moveTo(px + 15, py + 15); ctx.lineTo(px + 26, py + 12);
+  ctx.moveTo(px + 12, py + 22); ctx.lineTo(px + 25, py + 24);
+  ctx.stroke();
+  ctx.fillStyle = '#f6dfb2';
+  ctx.fillRect(px + 5, py + TILE - 9, 3, 3);
+  ctx.fillRect(px + TILE - 8, py + TILE - 9, 3, 3);
+}
+
+function drawSpikes(s) {
+  const p = L.pal;
+  const px = s.x - 6, py = s.y - 12;
+  ctx.fillStyle = p.spike;
+  roundRectPath(ctx, px + 2, py + TILE - 9, TILE - 4, 7, 3); ctx.fill();
+  for (let i = 0; i < 3; i++) {
+    const x0 = px + 3 + i * 10.5, x1 = x0 + 10.5, apexX = (x0 + x1) / 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, py + TILE - 7); ctx.lineTo(apexX, py + 8); ctx.lineTo(x1, py + TILE - 7); ctx.closePath();
+    ctx.fillStyle = p.spike; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x0 + 1.2, py + TILE - 8); ctx.lineTo(apexX, py + 9); ctx.lineTo(apexX, py + TILE - 8); ctx.closePath();
+    ctx.fillStyle = p.spikeLight; ctx.fill();
+  }
+}
+
+function drawSign(s) {
+  const p = L.pal, x = s.x, b = s.baseY;
+  const full = s.done;
+  // soft glow when completed
+  if (full) {
+    const gr = ctx.createRadialGradient(x, b - 44, 4, x, b - 44, 52);
+    gr.addColorStop(0, 'rgba(255,224,138,' + (0.35 + 0.1 * Math.sin(worldTime * 3)).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(255,224,138,0)');
+    ctx.fillStyle = gr; ctx.fillRect(x - 56, b - 100, 112, 112);
+  }
+  ctx.fillStyle = '#6b4a2f';
+  ctx.fillRect(x - 2.5, b - 32, 5, 32);
+  ctx.fillStyle = '#4e3420';
+  ctx.fillRect(x - 7, b - 3, 14, 3.5);
+  const bounce = s.pop > 0 ? Math.sin(s.pop * 14) * 2.5 : 0;
+  const by = b - 60 - bounce;
+  ctx.fillStyle = full ? '#fff0c4' : '#f1dfae';
+  roundRectPath(ctx, x - 18, by, 36, 31, 7); ctx.fill();
+  ctx.strokeStyle = full ? '#d99a2b' : '#8b5e3c'; ctx.lineWidth = 2.5;
+  roundRectPath(ctx, x - 18, by, 36, 31, 7); ctx.stroke();
+  if (full) {
+    ctx.strokeStyle = '#1f9d72'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(x - 8, by + 16); ctx.lineTo(x - 2, by + 22); ctx.lineTo(x + 9, by + 9); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#7a4b28';
+    roundRectPath(ctx, x - 8, by + 8, 5.5, 15, 2.5); ctx.fill();
+    roundRectPath(ctx, x + 2.5, by + 8, 5.5, 15, 2.5); ctx.fill();
+  }
+  // patience meter
+  const frac = clamp(s.timer / CALM_TIME, 0, 1);
+  ctx.fillStyle = 'rgba(10,18,30,0.35)';
+  roundRectPath(ctx, x - 15, b - 24, 30, 5, 2.5); ctx.fill();
+  if (frac > 0.01) {
+    ctx.fillStyle = full ? '#ffcf3f' : '#7fe3d4';
+    roundRectPath(ctx, x - 15, b - 24, 30 * frac, 5, 2.5); ctx.fill();
+  }
+}
+
+function drawCheckpoint(cp) {
+  const x = cp.x, b = cp.baseY;
+  if (cp.active) {
+    const gr = ctx.createRadialGradient(x, b - 44, 2, x, b - 44, 56);
+    gr.addColorStop(0, 'rgba(127,227,212,' + (0.32 + 0.1 * Math.sin(worldTime * 3)).toFixed(3) + ')');
+    gr.addColorStop(1, 'rgba(127,227,212,0)');
+    ctx.fillStyle = gr; ctx.fillRect(x - 60, b - 104, 120, 112);
+  }
+  ctx.fillStyle = '#51617a';
+  ctx.fillRect(x - 7, b - 4, 14, 4);
+  ctx.fillStyle = cp.active ? '#e8f6ff' : '#a9b8cc';
+  roundRectPath(ctx, x - 2, b - 58, 4, 55, 2); ctx.fill();
+  ctx.fillStyle = cp.active ? '#ffcf3f' : '#8f9fb5';
+  ctx.beginPath(); ctx.arc(x, b - 60, 4.5, 0, Math.PI * 2); ctx.fill();
+  // pennant
+  const pop = cp.pop > 0 ? 1 + Math.sin(cp.pop * 12) * 0.12 : 1;
+  ctx.save();
+  ctx.translate(x + 2, b - 52); ctx.scale(pop, pop);
+  ctx.fillStyle = cp.active ? '#7fe3d4' : '#8292a8';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(13, -3 + Math.sin(worldTime * 5) * 2.5, 26, 4 + Math.sin(worldTime * 5 + 1) * 3);
+  ctx.quadraticCurveTo(14, 7 + Math.sin(worldTime * 5 + 0.5) * 2.5, 0, 16);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawGoalFlag() {
+  const g = L.goal, x = g.x, b = g.baseY;
+  const gr = ctx.createRadialGradient(x, b - 60, 6, x, b - 60, 120);
+  gr.addColorStop(0, 'rgba(255,224,138,' + (0.28 + 0.08 * Math.sin(worldTime * 2.5)).toFixed(3) + ')');
+  gr.addColorStop(1, 'rgba(255,224,138,0)');
+  ctx.fillStyle = gr; ctx.fillRect(x - 126, b - 186, 252, 252);
+  // base steps
+  ctx.fillStyle = '#51617a';
+  roundRectPath(ctx, x - 16, b - 7, 32, 7, 3); ctx.fill();
+  roundRectPath(ctx, x - 10, b - 13, 20, 7, 3); ctx.fill();
+  // pole
+  ctx.fillStyle = '#f4f8ff';
+  roundRectPath(ctx, x - 3, b - 118, 6, 108, 3); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.fillRect(x + 0.5, b - 116, 2, 104);
+  // finial
+  ctx.fillStyle = '#ffcf3f';
+  ctx.beginPath(); ctx.arc(x, b - 122, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath(); ctx.arc(x - 2, b - 124, 2.2, 0, Math.PI * 2); ctx.fill();
+  // waving pennant
+  const top = b - 108, len = 52, hgt = 34;
+  ctx.beginPath();
+  ctx.moveTo(x + 3, top);
+  for (let i = 0; i <= 8; i++) { const u = i / 8; ctx.lineTo(x + 3 + u * len, top + Math.sin(worldTime * 5 + u * 4) * 4 * u); }
+  for (let i = 8; i >= 0; i--) { const u = i / 8; ctx.lineTo(x + 3 + u * len * 0.86, top + hgt + Math.sin(worldTime * 5 + u * 4 + 0.7) * 4 * u); }
+  ctx.closePath();
+  ctx.fillStyle = '#ff7ab8'; ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x + 3, top);
+  for (let i = 0; i <= 8; i++) { const u = i / 8; ctx.lineTo(x + 3 + u * len * 0.55, top + Math.sin(worldTime * 5 + u * 4) * 4 * u); }
+  for (let i = 8; i >= 0; i--) { const u = i / 8; ctx.lineTo(x + 3 + u * len * 0.55, top + 14 + Math.sin(worldTime * 5 + u * 4) * 3 * u); }
+  ctx.closePath();
+  ctx.fillStyle = '#7fe3d4'; ctx.fill();
+  ctx.fillStyle = '#fff3d6';
+  ctx.beginPath(); ctx.arc(x + 19, top + 18, 5, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawMover(m) {
+  const x = m.x, y = m.y, w = m.w;
+  // hover glow underneath
+  ctx.fillStyle = 'rgba(127,227,212,0.22)';
+  for (let i = 0; i < 4; i++) {
+    const gx = x + 14 + i * ((w - 28) / 3);
+    ctx.beginPath(); ctx.ellipse(gx, y + 22 + Math.sin(worldTime * 5 + i) * 2, 7, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // body
+  ctx.fillStyle = '#3d4f6c';
+  roundRectPath(ctx, x, y, w, m.h + 4, 7); ctx.fill();
+  ctx.fillStyle = '#587090';
+  roundRectPath(ctx, x + 2, y + 2, w - 4, m.h - 3, 5); ctx.fill();
+  // deck
+  ctx.fillStyle = '#d7e6f8';
+  roundRectPath(ctx, x + 2, y, w - 4, 6.5, 4); ctx.fill();
+  // direction chevrons
+  const dx = m.bx - m.ax, dy = m.by - m.ay;
+  const ang = Math.atan2(dy, dx);
+  ctx.save();
+  ctx.translate(x + w / 2, y + 10.5); ctx.rotate(ang);
+  ctx.strokeStyle = '#7fe3d4'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const k of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(-5 + k * 6, -3.5); ctx.lineTo(k * 6, 0); ctx.lineTo(-5 + k * 6, 3.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // bolts
+  ctx.fillStyle = '#a9bdd8';
+  for (const bx of [x + 9, x + w - 9]) { ctx.beginPath(); ctx.arc(bx, y + 10.5, 2, 0, Math.PI * 2); ctx.fill(); }
+}
+
+function drawCoinShape(x, y, t, phase) {
+  const bob = Math.sin(t * 2.6 + phase) * 3;
+  y += bob;
+  const spin = 0.32 + 0.68 * Math.abs(Math.cos(t * 3.1 + phase));
+  const rx = 11.5 * spin;
+  const g = ctx.createLinearGradient(x - rx, y - 12, x + rx, y + 12);
+  g.addColorStop(0, '#ffe58a'); g.addColorStop(0.55, '#ffcf3f'); g.addColorStop(1, '#e39a12');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(x, y, rx, 11.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#b9760c'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(x, y, Math.max(1.5, rx - 3.4), 8.1, 0, 0, Math.PI * 2); ctx.stroke();
+  if (rx > 5) {
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath(); ctx.ellipse(x - rx * 0.3, y - 3.5, Math.max(0.6, rx * 0.2), 2.6, -0.4, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawStarCoin(c, t) {
+  const bob = Math.sin(t * 2.4 + c.phase) * 3.5;
+  const x = c.x, y = c.y + bob;
+  const gr = ctx.createRadialGradient(x, y, 2, x, y, 30);
+  gr.addColorStop(0, 'rgba(255,150,205,0.55)'); gr.addColorStop(1, 'rgba(255,150,205,0)');
+  ctx.fillStyle = gr; ctx.fillRect(x - 32, y - 32, 64, 64);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin(t * 1.5 + c.phase) * 0.16);
+  ctx.fillStyle = '#ff5fa2';
+  ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+  starPath(ctx, 0, 0, 17, 7.8, 5, 0); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.beginPath(); ctx.arc(-3.2, -4, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawBug(e) {
+  const cx = e.x + e.w / 2;
+  const baseY = e.baseY;
+  const t = e.t;
+  // shadow
+  ctx.fillStyle = 'rgba(10,16,28,0.22)';
+  ctx.beginPath(); ctx.ellipse(cx, baseY - 1, 15, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  // feet
+  ctx.fillStyle = '#35275e';
+  for (let i = 0; i < 4; i++) {
+    const fx = e.x - 1 + i * 7.4 + Math.sin(t * 11 + i * 1.7) * 1.8;
+    roundRectPath(ctx, fx, baseY - 6, 5.2, 7, 2.2); ctx.fill();
+  }
+  // shell body
+  roundRectPath(ctx, e.x - 3, e.y - 1, e.w + 6, e.h + 1, 10);
+  const g = ctx.createLinearGradient(0, e.y - 1, 0, e.y + e.h);
+  g.addColorStop(0, '#9a6cf0'); g.addColorStop(1, '#6a3fbd');
+  ctx.fillStyle = g; ctx.fill();
+  // belly highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  roundRectPath(ctx, e.x + 2, e.y + 3, e.w - 4, 5, 2.5); ctx.fill();
+  // back spikes
+  ctx.fillStyle = '#ffd166';
+  for (let i = 0; i < 3; i++) {
+    const sx = e.x + 4 + i * 7.5;
+    ctx.beginPath(); ctx.moveTo(sx, e.y + 2); ctx.lineTo(sx + 3.8, e.y - 7); ctx.lineTo(sx + 7.4, e.y + 2); ctx.closePath(); ctx.fill();
+  }
+  // eyes
+  const look = e.dir * 1.6;
+  const ex1 = cx - 4.5 + look, ex2 = cx + 4.5 + look, ey = e.y + 10;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(ex1, ey, 3.6, 0, Math.PI * 2); ctx.arc(ex2, ey, 3.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1b1433';
+  ctx.beginPath(); ctx.arc(ex1 + e.dir * 1.1, ey + 0.4, 1.9, 0, Math.PI * 2); ctx.arc(ex2 + e.dir * 1.1, ey + 0.4, 1.9, 0, Math.PI * 2); ctx.fill();
+  // brows
+  ctx.strokeStyle = '#2c1d52'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(ex1 - 3.5, ey - 5 + e.dir * 0.8); ctx.lineTo(ex1 + 2.8, ey - 6.8);
+  ctx.moveTo(ex2 - 2.8, ey - 6.8); ctx.lineTo(ex2 + 3.5, ey - 5 - e.dir * 0.8);
+  ctx.stroke();
+}
+
+function drawPipAt(cx, bottom, face, o) {
+  o = o || {};
+  const t = o.t != null ? o.t : worldTime;
+  const moving = !!o.moving;
+  const onGround = o.onGround !== false;
+  const swing = moving && onGround ? Math.sin(o.run * 11) * 4.4 : 0;
+  const bobY = moving && onGround ? Math.abs(Math.sin(o.run * 11)) * -1.4 : 0;
+  ctx.save();
+  ctx.translate(cx, bottom + bobY);
+  // shadow
+  if (onGround) {
+    ctx.fillStyle = 'rgba(10,16,28,0.22)';
+    ctx.beginPath(); ctx.ellipse(0, 1.5 - bobY, 13, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.scale(face, 1);
+  // legs
+  ctx.fillStyle = '#26354d';
+  if (onGround) {
+    roundRectPath(ctx, -8.5 + swing, -9, 7.4, 9.5, 3.2); ctx.fill();
+    roundRectPath(ctx, 1.1 - swing, -9, 7.4, 9.5, 3.2); ctx.fill();
+  } else {
+    const up = clamp((o.vy || 0) / 700, -1, 1);
+    roundRectPath(ctx, -8.5 + (up < 0 ? 2 : -1), -9 + (up < 0 ? 1.5 : 0), 7.4, 9, 3.2); ctx.fill();
+    roundRectPath(ctx, 2.2, -9, 7.4, 8.5, 3.2); ctx.fill();
+  }
+  // mailbag on the back
+  ctx.fillStyle = '#b8682a';
+  roundRectPath(ctx, -16, -21, 8.5, 13, 3.5); ctx.fill();
+  ctx.fillStyle = '#8f4c1c';
+  roundRectPath(ctx, -16, -21, 8.5, 5, 3); ctx.fill();
+  ctx.strokeStyle = '#8f4c1c'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-10, -19); ctx.lineTo(-3, -12); ctx.stroke();
+  // antenna
+  ctx.strokeStyle = '#26354d'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(1, -25.5); ctx.lineTo(2.4, -33.5); ctx.stroke();
+  const bob = Math.sin(t * 6 + (moving ? o.run * 9 : 0)) * 1.2;
+  ctx.fillStyle = '#ff8a5c';
+  ctx.beginPath(); ctx.arc(2.6 + bob * 0.5, -35.2 + bob * 0.4, 3.2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.beginPath(); ctx.arc(1.7 + bob * 0.5, -36.2 + bob * 0.4, 1.1, 0, Math.PI * 2); ctx.fill();
+  // body
+  const bg = ctx.createLinearGradient(0, -26, 0, -6);
+  bg.addColorStop(0, '#62d3e2'); bg.addColorStop(1, '#2e98ae');
+  ctx.fillStyle = bg;
+  roundRectPath(ctx, -11, -26, 22, 20, 8.5); ctx.fill();
+  ctx.strokeStyle = 'rgba(15,50,64,0.35)'; ctx.lineWidth = 1.5;
+  roundRectPath(ctx, -11, -26, 22, 20, 8.5); ctx.stroke();
+  // belly panel
+  ctx.fillStyle = '#e9f6f3';
+  roundRectPath(ctx, -6, -16.5, 12.5, 9, 3.2); ctx.fill();
+  ctx.fillStyle = '#ffb454';
+  ctx.beginPath(); ctx.arc(-2.4, -12, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7fe3d4';
+  ctx.beginPath(); ctx.arc(2.5, -12, 1.5, 0, Math.PI * 2); ctx.fill();
+  // visor
+  ctx.fillStyle = '#102c36';
+  roundRectPath(ctx, -6.5, -24, 15.5, 9.8, 4.8); ctx.fill();
+  const blinkNow = o.blink || (Math.sin(t * 1.3 + 0.7) > 0.985);
+  if (blinkNow) {
+    ctx.strokeStyle = '#8ff3ff'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-2.5, -19.2); ctx.lineTo(0.4, -19.2); ctx.moveTo(3.4, -19.2); ctx.lineTo(6.3, -19.2); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#8ff3ff';
+    ctx.beginPath(); ctx.arc(-1.2, -19.3, 2, 0, Math.PI * 2); ctx.arc(4.6, -19.3, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(-0.6, -20, 0.8, 0, Math.PI * 2); ctx.arc(5.2, -20, 0.8, 0, Math.PI * 2); ctx.fill();
+  }
+  // shine
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  roundRectPath(ctx, -8.5, -24.5, 6, 2.4, 1.2); ctx.fill();
+  if (o.wave) {
+    ctx.fillStyle = '#62d3e2';
+    roundRectPath(ctx, 8, -24 + Math.sin(t * 6) * 3, 6, 13, 3); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const p of L.particles) {
+    const a = clamp(p.life / p.max, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = p.color;
+    if (p.shape === 'rect') {
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillRect(-p.size, -p.size * 0.6, p.size * 2, p.size * 1.2);
+    } else {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * a), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawFloats() {
+  for (const f of L.floats) {
+    const a = clamp(f.life / 0.35, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = '800 15px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(f.text).width + 20;
+    ctx.fillStyle = 'rgba(10,18,32,0.62)';
+    roundRectPath(ctx, f.x - w / 2, f.y - 13, w, 25, 12); ctx.fill();
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y + 0.5);
+    ctx.restore();
+  }
+}
+
+function drawWorld() {
+  const p = L.pal;
+  const c0 = Math.max(0, Math.floor((camX - 60) / TILE));
+  const c1 = Math.min(L.w - 1, Math.ceil((camX + VIEW_W + 60) / TILE));
+  // tiles
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const ch = L.rows[r][c];
+      if (ch === '#') drawGroundBlock(c * TILE, r * TILE, c, r);
+    }
+  }
+  for (const k of L.crumbles) {
+    if (k.c >= c0 - 1 && k.c <= c1 + 1) drawCrumbleTile(k);
+  }
+  for (const s of L.spikes) {
+    if (s.x > camX - 60 && s.x < camX + VIEW_W + 60) drawSpikes(s);
+  }
+  for (const s of L.signs) {
+    if (s.x > camX - 70 && s.x < camX + VIEW_W + 70) drawSign(s);
+  }
+  for (const cp of L.checkpoints) {
+    if (cp.x > camX - 70 && cp.x < camX + VIEW_W + 70) drawCheckpoint(cp);
+  }
+  if (L.goal.x > camX - 120 && L.goal.x < camX + VIEW_W + 120) drawGoalFlag();
+  for (const c of L.coins) {
+    if (c.taken || c.x < camX - 40 || c.x > camX + VIEW_W + 40) continue;
+    if (c.star) drawStarCoin(c, worldTime); else drawCoinShape(c.x, c.y, worldTime, c.phase);
+  }
+  for (const m of L.movers) {
+    if (m.x + m.w > camX - 40 && m.x < camX + VIEW_W + 40) drawMover(m);
+  }
+  for (const e of L.enemies) {
+    if (e.x + 40 > camX - 40 && e.x < camX + VIEW_W + 40) drawBug(e);
+  }
+  // player
+  if (state !== 'scout' || true) {
+    const flick = player.blink > 0 && Math.floor(player.blink * 16) % 2 === 0;
+    if (!flick) {
+      drawPipAt(player.x + PW / 2, player.y + PH, player.face, {
+        t: worldTime, run: player.anim, moving: Math.abs(player.vx) > 12, onGround: player.onGround, vy: player.vy
+      });
+    }
+  }
+  drawParticles();
+  drawFloats();
+}
+
+// ---------- Canvas overlays (screen space) ----------
+function screenPanel(x, y, w, h, r, fill, stroke) {
+  ctx.fillStyle = fill || 'rgba(9,17,31,0.82)';
+  roundRectPath(ctx, x, y, w, h, r == null ? 14 : r); ctx.fill();
+  if (stroke !== false) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.5;
+    roundRectPath(ctx, x, y, w, h, r == null ? 14 : r); ctx.stroke();
+  }
+}
+
+function drawScoutOverlay() {
+  const u = clamp(scoutT / scoutDur, 0, 1);
+  ctx.save();
+  // gently darken top & bottom for legibility
+  const tg = ctx.createLinearGradient(0, 0, 0, 110);
+  tg.addColorStop(0, 'rgba(6,12,24,0.45)'); tg.addColorStop(1, 'rgba(6,12,24,0)');
+  ctx.fillStyle = tg; ctx.fillRect(0, 0, VIEW_W, 110);
+  const bg = ctx.createLinearGradient(0, VIEW_H - 150, 0, VIEW_H);
+  bg.addColorStop(0, 'rgba(6,12,24,0)'); bg.addColorStop(1, 'rgba(6,12,24,0.55)');
+  ctx.fillStyle = bg; ctx.fillRect(0, VIEW_H - 150, VIEW_W, 150);
+
+  // bottom panel
+  const pw = 720, ph = 74, px = (VIEW_W - pw) / 2, py = VIEW_H - ph - 16;
+  screenPanel(px, py, pw, ph, 16);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#7fe3d4';
+  ctx.font = '800 13px ' + FONT;
+  ctx.fillText('SCOUTING AHEAD', px + 22, py + 22);
+  ctx.fillStyle = '#cfe0f2';
+  ctx.font = '600 12.5px ' + FONT;
+  ctx.textAlign = 'right';
+  ctx.fillText('press SPACE or ENTER to skip', px + pw - 22, py + 22);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#fff3d6';
+  ctx.font = '700 15px ' + FONT;
+  ctx.fillText('Level ' + (L.index + 1) + ' · ' + L.def.name + ' — ' + L.def.tip, px + 22, py + 45);
+  // progress bar
+  ctx.fillStyle = 'rgba(255,255,255,0.13)';
+  roundRectPath(ctx, px + 22, py + 60, pw - 44, 4, 2); ctx.fill();
+  ctx.fillStyle = '#7fe3d4';
+  roundRectPath(ctx, px + 22, py + 60, (pw - 44) * u, 4, 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawHintToast() {
+  if (!hintToast) return;
+  ctx.save();
+  ctx.font = '700 14px ' + FONT;
+  const tw = ctx.measureText(hintToast.text).width;
+  const w = Math.min(VIEW_W - 40, tw + 92), x = (VIEW_W - w) / 2, y = VIEW_H - 70;
+  screenPanel(x, y, w, 46, 14, 'rgba(9,17,31,0.9)');
+  ctx.fillStyle = '#ffcf3f';
+  roundRectPath(ctx, x + 14, y + 11, 44, 24, 8); ctx.fill();
+  ctx.fillStyle = '#1b2434';
+  ctx.font = '800 11px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('TIP', x + 36, y + 23.5);
+  ctx.fillStyle = '#fff3d6'; ctx.font = '700 14px ' + FONT; ctx.textAlign = 'left';
+  ctx.fillText(hintToast.text, x + 68, y + 23.5);
+  ctx.restore();
+}
+
+function drawPauseOverlay() {
+  ctx.save();
+  ctx.fillStyle = 'rgba(6,12,24,0.66)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const w = 470, h = 188, x = (VIEW_W - w) / 2, y = (VIEW_H - h) / 2;
+  screenPanel(x, y, w, h, 20, 'rgba(11,20,36,0.95)');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff3d6'; ctx.font = '800 30px ' + FONT;
+  ctx.fillText('PAUSED', VIEW_W / 2, y + 44);
+  ctx.font = '600 14px ' + FONT; ctx.fillStyle = '#cfe0f2';
+  ctx.fillText('P or Esc — keep climbing', VIEW_W / 2, y + 90);
+  ctx.fillText('R — restart this level', VIEW_W / 2, y + 114);
+  ctx.fillStyle = '#8fa4bd'; ctx.font = '600 12.5px ' + FONT;
+  ctx.fillText('Take a breath. The mountain is not going anywhere.', VIEW_W / 2, y + 150);
+  ctx.restore();
+}
+
+function drawLevelStartHint() {
+  if (L.index !== 0 || L.levelTime > 7 || state !== 'play') return;
+  const a = clamp(Math.min(L.levelTime * 2, (7 - L.levelTime) * 2), 0, 1);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.font = '600 13px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const txt = '← → move     SPACE jump (hold for a higher leap)     R restart     P pause';
+  const w = ctx.measureText(txt).width + 40;
+  screenPanel((VIEW_W - w) / 2, VIEW_H - 56, w, 36, 18);
+  ctx.fillStyle = '#e6f0fb';
+  ctx.fillText(txt, VIEW_W / 2, VIEW_H - 37.5);
+  ctx.restore();
+}
+
+function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  const pal = L ? L.pal : LEVELS[0].palette;
+  if (state === 'title' || state === 'summary' || !L) {
+    drawBackground(bgTime * 12, bgTime, pal);
+    drawTitleScene(bgTime, pal);
+    return;
+  }
+  drawBackground(camX, bgTime, pal);
+  ctx.save();
+  const shx = shake > 0 ? (Math.random() * 2 - 1) * shake * 16 : 0;
+  const shy = shake > 0 ? (Math.random() * 2 - 1) * shake * 10 : 0;
+  ctx.translate(-Math.round(camX) + shx, shy);
+  drawWorld();
+  ctx.restore();
+
+  if (hurtFlash > 0) {
+    ctx.fillStyle = 'rgba(255,80,80,' + (hurtFlash * 0.55).toFixed(3) + ')';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  if (state === 'scout') drawScoutOverlay();
+  if (state === 'play' && !paused) { drawHintToast(); drawLevelStartHint(); }
+  if (state === 'play' && paused) drawPauseOverlay();
+}
+
+// =====================================================================
+//  UI — HUD, overlays, reflection cards, input, main loop
+// =====================================================================
+
+const BLURBS = [
+  'Move, jump, and get a feel for Pip.',
+  'Moving platforms keep a steady rhythm.',
+  'Bugs walk the same loop every time.',
+  'Optional coins, optional risk.',
+  'A fast crumbling road or a slow solid one.',
+  'Everything you have practised, all at once.'
+];
+
+function updateHud(force) {
+  if (!L) return;
+  hudEls.title.textContent = 'Level ' + (L.index + 1) + ' · ' + L.def.name;
+  hudEls.coins.textContent = L.coinsGot + '/' + L.coinTotal;
+  hudEls.stars.textContent = L.starsGot + '/' + L.starTotal;
+  hudEls.calm.textContent = L.calm + '/' + L.signTotal;
+  hudEls.tries.textContent = String(L.tries);
+  hudEls.time.textContent = fmtTime(L.levelTime);
+  hudEls.muted.classList.toggle('hidden', !muted);
+}
+
+// ---------- Title ----------
+function renderTitleOverlay() {
+  const unlocked = clamp(save.unlocked || 1, 1, LEVELS.length);
+  const cont = continueLevelNumber();
+  const levelsHtml = LEVELS.map((lv, i) => {
+    const n = i + 1;
+    const open = n <= unlocked;
+    const best = save.best[i];
+    let sub;
+    if (!open) sub = 'Locked — clear Level ' + (n - 1) + ' first';
+    else if (best) sub = fmtTime(best.time) + ' · ★ ' + best.stars + '/' + best.starTotal + ' · coins ' + best.coins + '/' + best.coinTotal + ' · calm ' + best.calm + '/' + best.signTotal;
+    else sub = BLURBS[i] || '';
+    return '<button type="button" class="lvl' + (best ? ' done' : '') + '" data-act="level" data-level="' + n + '"' + (open ? '' : ' disabled') + '>' +
+      '<span class="num">' + n + '</span>' +
+      '<span class="meta"><span class="name">' + escapeHtml(lv.name) + '</span><span class="sub">' + escapeHtml(sub) + '</span></span>' +
+      '</button>';
+  }).join('');
+  overlay.innerHTML =
+    '<div class="card pop">' +
+      '<div class="kicker">A tiny mountain platformer about looking, waiting, and trying again</div>' +
+      '<h1>PIP\'S <span>CLIMB</span></h1>' +
+      '<p class="lede">Pip the post-bot has one very important letter for the summit. The mountain rewards climbers who pause, look ahead, and try again after every slip.</p>' +
+      '<div class="controls-row">' +
+        '<span class="chip"><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> move</span>' +
+        '<span class="chip"><kbd>Space</kbd> jump — hold for a higher leap</span>' +
+        '<span class="chip"><kbd>R</kbd> restart level</span>' +
+        '<span class="chip"><kbd>P</kbd> pause</span>' +
+        '<span class="chip"><kbd>M</kbd> sound ' + (muted ? 'off' : 'on') + '</span>' +
+      '</div>' +
+      '<div class="level-grid">' + levelsHtml + '</div>' +
+      '<button type="button" class="primary" data-act="start">Enter — ' + (LEVELS.every((_, i) => save.best[i]) ? 'Replay' : 'Continue') + ': Level ' + cont + ' · ' + escapeHtml(LEVELS[cont - 1].name) + '</button>' +
+      '<div class="foot">' +
+        '<span class="tip">Every fall is information. Tries are counted, never limited. <kbd>1</kbd>–<kbd>' + LEVELS.length + '</kbd> picks an unlocked level.</span>' +
+        '<button type="button" class="linkbtn" data-act="reset">' + (titleResetArm ? 'Click again to erase progress' : 'Reset progress') + '</button>' +
+      '</div>' +
+    '</div>';
+  if (titleResetArm) { const b = overlay.querySelector('[data-act="reset"]'); if (b) b.textContent = 'Click again to erase progress'; }
+  // keep sound label fresh
+}
+
+let titleResetTimer = null;
+function armTitleReset() {
+  if (state !== 'title') return;
+  if (titleResetArm) { resetTitleReset(); return; }
+  titleResetArm = true;
+  renderTitleOverlay();
+  clearTimeout(titleResetTimer);
+  titleResetTimer = setTimeout(() => { titleResetArm = false; if (state === 'title') renderTitleOverlay(); }, 3500);
+}
+function resetTitleReset() {
+  clearTimeout(titleResetTimer);
+  const wasArmed = titleResetArm;
+  titleResetArm = false;
+  if (wasArmed) {
+    resetProgress();
+    sfx('select');
+    renderTitleOverlay();
+    return true;
+  }
+  return false;
+}
+
+function showTitle() {
+  state = 'title'; paused = false; L = null; player = null;
+  titleResetArm = false; reflectChoice = null; finalChoice = null; hintToast = null; finishTimer = 0;
+  keys.left = keys.right = keys.jump = false;
+  hud.classList.add('hidden');
+  overlay.classList.remove('hidden');
+  renderTitleOverlay();
+}
+
+// ---------- Level complete + reflection ----------
+function buildCompleteHTML() {
+  const def = L.def, p = def.prompt;
+  const perfect = L.coinsGot >= L.coinTotal && L.starsGot >= L.starTotal && L.calm >= L.signTotal;
+  const opts = p.options.map((o, i) =>
+    '<button type="button" class="opt" data-act="opt" data-i="' + i + '"><span class="key">' + (i + 1) + '</span><span>' + escapeHtml(o.t) + '</span></button>'
+  ).join('');
+  return '<div class="card narrow pop">' +
+    '<div class="kicker">Level ' + (L.index + 1) + ' of ' + LEVELS.length + ' cleared' + (perfect ? ' · every coin, star and pause!' : '') + '</div>' +
+    '<h2>' + escapeHtml(def.name) + '</h2>' +
+    '<div class="result-grid">' +
+      '<div class="stat"><span class="v">' + fmtTime(L.levelTime) + '</span><span class="k">Time</span></div>' +
+      '<div class="stat"><span class="v">' + L.tries + '</span><span class="k">Tries</span></div>' +
+      '<div class="stat"><span class="v">' + L.coinsGot + '/' + L.coinTotal + '</span><span class="k">Coins</span></div>' +
+      '<div class="stat"><span class="v">' + L.starsGot + '/' + L.starTotal + '</span><span class="k">Star coins</span></div>' +
+      '<div class="stat"><span class="v">' + L.calm + '/' + L.signTotal + '</span><span class="k">Calm</span></div>' +
+    '</div>' +
+    '<div class="prompt">' + escapeHtml(p.q) + '</div>' +
+    '<div class="options" id="refl-options">' + opts + '</div>' +
+    '<div class="reply empty" id="refl-reply"></div>' +
+    '<div class="continue-row">' +
+      '<span class="hint" id="refl-hint">Press 1–3 or click an answer · Esc skips</span>' +
+      '<button type="button" class="primary" id="btn-next" data-act="next" hidden>Continue →</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function showCompleteOverlay() {
+  state = 'complete'; paused = false; reflectChoice = null;
+  keys.left = keys.right = keys.jump = false;
+  updateHud();
+  hud.classList.add('hidden');
+  overlay.classList.remove('hidden');
+  overlay.innerHTML = buildCompleteHTML();
+}
+
+function nudgeOptions() {
+  const el = document.getElementById('refl-options');
+  if (!el) return;
+  el.classList.remove('nudge');
+  void el.offsetWidth;
+  el.classList.add('nudge');
+}
+
+function chooseReflection(i) {
+  if (state !== 'complete' || !L || reflectChoice != null) return;
+  const opts = L.def.prompt.options;
+  if (i < 0 || i >= opts.length) return;
+  reflectChoice = i;
+  sfx('select');
+  overlay.querySelectorAll('.opt').forEach((b, idx) => {
+    b.classList.toggle('chosen', idx === i);
+    b.classList.toggle('dim', idx !== i);
+  });
+  const reply = document.getElementById('refl-reply');
+  if (reply) { reply.classList.remove('empty'); reply.innerHTML = '<b>Idea:</b> ' + escapeHtml(opts[i].r); }
+  const hint = document.getElementById('refl-hint');
+  if (hint) hint.textContent = (L.index + 1 < LEVELS.length ? 'Press Enter for the next level' : 'Press Enter to see your climb') + ' · or click Continue';
+  const btn = document.getElementById('btn-next');
+  if (btn) btn.hidden = false;
+}
+
+function nextLevel() {
+  if (state !== 'complete') return;
+  if (levelIndex + 1 < LEVELS.length) startLevel(levelIndex + 1, false);
+  else showSummaryReflect();
+}
+
+// ---------- Final summary ----------
+function showSummary() {
+  state = 'summary'; paused = false;
+  keys.left = keys.right = keys.jump = false;
+  hud.classList.add('hidden');
+  let coins = 0, stars = 0, calm = 0, tries = 0, time = 0;
+  const totals = { coins: 0, stars: 0, calm: 0 };
+  LEVELS.forEach((def, i) => {
+    const pl = parseLevel(def, i);
+    totals.coins += pl.coinTotal; totals.stars += pl.starTotal; totals.calm += pl.signTotal;
+    const b = save.best[i];
+    if (b) {
+      coins += b.coins || 0; stars += b.stars || 0; calm += b.calm || 0;
+      tries += b.tries || 0; time += b.time || 0;
+    }
+  });
+  overlay.classList.remove('hidden');
+  overlay.innerHTML =
+    '<div class="card narrow pop">' +
+      '<div class="kicker">The summit is yours</div>' +
+      '<h2>You reached the top, Pip!</h2>' +
+      '<p class="lede">Every level cleared. Here is how you climbed, using your best runs.</p>' +
+      '<div class="summary-big">' +
+        '<div class="stat"><span class="v">' + stars + '/' + totals.stars + '</span><span class="k">Star coins</span></div>' +
+        '<div class="stat"><span class="v">' + coins + '/' + totals.coins + '</span><span class="k">Coins</span></div>' +
+        '<div class="stat"><span class="v">' + calm + '/' + totals.calm + '</span><span class="k">Calm moments</span></div>' +
+        '<div class="stat"><span class="v">' + tries + '</span><span class="k">Tries</span></div>' +
+      '</div>' +
+      '<p class="signoff">You looked ahead. You waited for the right moment. You tried again after every fall. That is not just how to climb a mountain — it is how to solve hard problems anywhere.</p>' +
+      '<div class="keyrow">Best times add up to ' + fmtTime(time) + '. Replay any level from the trailhead to hunt for missed star coins.</div>' +
+      '<button type="button" class="primary" data-act="title" style="margin-top:0.8em">Enter — Back to the trailhead</button>' +
+    '</div>';
+}
+function showSummaryReflect() {
+  // Final reflection prompt (free-choice) shown before the stats summary.
+  state = 'summary';
+  const def = LEVELS[LEVELS.length - 1];
+  const p = { q: 'One last thought: which strategy will you try outside the game?', options: [
+    { r: 'Look before you leap: scout the whole problem first.' },
+    { r: 'Wait for the pattern: patience beats guessing.' },
+    { r: 'Try again smarter: every fall tells you something.' }
+  ] };
+  reflectChoice = null;
+  hud.classList.add('hidden');
+  keys.left = keys.right = keys.jump = false;
+  overlay.classList.remove('hidden');
+  overlay.innerHTML =
+    '<div class="card narrow pop">' +
+      '<div class="kicker">One last reflection</div>' +
+      '<div class="prompt">' + p.q + '</div>' +
+      '<div class="options" id="refl-options">' +
+        p.options.map((o, i) => '<button type="button" class="opt" data-act="finalopt" data-i="' + i + '"><span class="key">' + (i + 1) + '</span><span>' + o.r + '</span></button>').join('') +
+      '</div>' +
+      '<div class="continue-row">' +
+        '<span class="hint" id="refl-hint">Press 1–3 or click an answer · Esc skips</span>' +
+        '<button type="button" class="primary" id="btn-next" data-act="finalnext" hidden>See your climb →</button>' +
+      '</div>' +
+    '</div>';
+  finalChoice = null;
+}
+let finalChoice = null;
+function chooseFinal(i) {
+  if (state !== 'summary' || finalChoice != null) return;
+  const opts = [
+    'Look before you leap: scout the whole problem first.',
+    'Wait for the pattern: patience beats guessing.',
+    'Try again smarter: every fall tells you something.'
+  ];
+  if (i < 0 || i >= opts.length) return;
+  finalChoice = i;
+  sfx('select');
+  overlay.querySelectorAll('.opt').forEach((b, idx) => { b.classList.toggle('chosen', idx === i); b.classList.toggle('dim', idx !== i); });
+  const hint = document.getElementById('refl-hint');
+  if (hint) hint.textContent = 'Press Enter to see your climb';
+  const btn = document.getElementById('btn-next');
+  if (btn) btn.hidden = false;
+}
+
+// ---------- Pause / mute ----------
+function togglePause() {
+  if (state !== 'play') return;
+  paused = !paused;
+  keys.left = keys.right = keys.jump = false;
+  if (player) player.jumpBuf = 0;
+}
+function toggleMute() {
+  muted = !muted;
+  persist();
+  if (!muted) { ensureAudio(); sfx('select'); }
+  updateHud();
+  if (state === 'title') renderTitleOverlay();
+}
+
+// ---------- Overlay clicks ----------
+function onOverlayClick(e) {
+  const btn = e.target.closest('button');
+  if (!btn || btn.disabled) return;
+  const act = btn.dataset.act;
+  if (btn.blur) btn.blur();
+  if (act === 'start') { ensureAudio(); sfx('select'); startLevel(continueLevelNumber() - 1, false); return; }
+  if (act === 'level') {
+    const n = parseInt(btn.dataset.level, 10);
+    if (n >= 1 && n <= clamp(save.unlocked || 1, 1, LEVELS.length)) { ensureAudio(); sfx('select'); startLevel(n - 1, false); }
+    return;
+  }
+  if (act === 'reset') { armTitleReset(); return; }
+  if (act === 'opt') { chooseReflection(parseInt(btn.dataset.i, 10)); return; }
+  if (act === 'next') { nextLevel(); return; }
+  if (act === 'finalopt') { chooseFinal(parseInt(btn.dataset.i, 10)); return; }
+  if (act === 'finalnext') { if (finalChoice != null) showSummary(); return; }
+  if (act === 'title') { ensureAudio(); sfx('select'); showTitle(); return; }
+}
+overlay.addEventListener('click', onOverlayClick);
+
+// ---------- Keyboard ----------
+const PREVENT_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);
+function isJumpCode(code) { return code === 'Space' || code === 'ArrowUp' || code === 'KeyW'; }
+function isLeftCode(code) { return code === 'ArrowLeft' || code === 'KeyA'; }
+function isRightCode(code) { return code === 'ArrowRight' || code === 'KeyD'; }
+function digitOf(code) { const m = /^(?:Digit|Numpad)([1-9])$/.exec(code); return m ? parseInt(m[1], 10) : 0; }
+
+window.addEventListener('keydown', function (e) {
+  const code = e.code;
+  if (PREVENT_KEYS.has(code)) e.preventDefault();
+  if (code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  ensureAudio();
+
+  if (state === 'title') {
+    if (e.repeat) return;
+    if (code === 'Enter' || code === 'NumpadEnter') {
+      sfx('select'); startLevel(continueLevelNumber() - 1, false);
+    } else if (digitOf(code)) {
+      const n = digitOf(code);
+      if (n <= clamp(save.unlocked || 1, 1, LEVELS.length)) { sfx('select'); startLevel(n - 1, false); }
+    } else if (code === 'KeyR') {
+      armTitleReset();
+    }
+    return;
+  }
+
+  if (state === 'scout') {
+    if (e.repeat) return;
+    if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter' || code === 'ArrowRight' || code === 'KeyD') {
+      beginPlay();
+    }
+    return;
+  }
+
+  if (state === 'play') {
+    if (paused) {
+      if (e.repeat) return;
+      if (code === 'KeyP' || code === 'Escape') togglePause();
+      else if (code === 'KeyR') { paused = false; startLevel(levelIndex, true); }
+      return;
+    }
+    if (isLeftCode(code)) keys.left = true;
+    if (isRightCode(code)) keys.right = true;
+    if (isJumpCode(code) && !e.repeat) {
+      keys.jump = true;
+      if (player) player.jumpBuf = JUMP_BUFFER;
+    }
+    if (!e.repeat && (code === 'KeyP' || code === 'Escape')) togglePause();
+    if (!e.repeat && code === 'KeyR') { startLevel(levelIndex, true); }
+    return;
+  }
+
+  if (state === 'finishing') return;
+
+  if (state === 'complete') {
+    if (e.repeat) return;
+    if (digitOf(code)) { chooseReflection(digitOf(code) - 1); }
+    else if (code === 'Enter' || code === 'NumpadEnter') {
+      if (reflectChoice != null) nextLevel(); else nudgeOptions();
+    } else if (code === 'Escape') {
+      nextLevel();
+    }
+    return;
+  }
+
+  if (state === 'summary') {
+    if (e.repeat) return;
+    const midReflect = !!document.getElementById('btn-next');
+    if (midReflect) {
+      if (digitOf(code)) chooseFinal(digitOf(code) - 1);
+      else if (code === 'Enter' || code === 'NumpadEnter') { if (finalChoice != null) showSummary(); else nudgeOptions(); }
+      else if (code === 'Escape') showSummary();
+    } else {
+      if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'Escape') { sfx('select'); showTitle(); }
+    }
+    return;
+  }
+});
+
+window.addEventListener('keyup', function (e) {
+  const code = e.code;
+  if (isLeftCode(code)) keys.left = false;
+  if (isRightCode(code)) keys.right = false;
+  if (isJumpCode(code)) keys.jump = false;
+});
+
+window.addEventListener('blur', function () {
+  keys.left = keys.right = keys.jump = false;
+  if (state === 'play' && !paused) { paused = true; if (player) player.jumpBuf = 0; }
+});
+
+// ---------- Stage sizing ----------
+function setStageFont() {
+  const w = stage.clientWidth || window.innerWidth;
+  stage.style.fontSize = (w / 64) + 'px';
+}
+window.addEventListener('resize', setStageFont);
+
+// ---------- Main loop ----------
+const STEP = 1 / 120;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (!lastTs) lastTs = ts;
+  let elapsed = (ts - lastTs) / 1000;
+  lastTs = ts;
+  if (!(elapsed > 0)) elapsed = 0;
+  if (elapsed > 0.25) elapsed = 0.25;
+  bgTime += elapsed;
+  acc += elapsed;
+  let steps = 0;
+  while (acc >= STEP && steps < 16) {
+    if (!paused && (state === 'scout' || state === 'play' || state === 'finishing')) update(STEP);
+    acc -= STEP; steps++;
+  }
+  if (steps >= 16) acc = 0;
+  if (shake > 0) shake = Math.max(0, shake - elapsed * 1.6);
+  render();
+  frames++;
+}
+
+// ---------- Boot ----------
+loadSave();
+setStageFont();
+showTitle();
+requestAnimationFrame(frame);
+
+// Small debug hook, handy for testing and curious tinkerers.
+window.__pips = {
+  get state() { return state; },
+  get L() { return L; },
+  get player() { return player; },
+  get paused() { return paused; },
+  get camX() { return camX; },
+  startLevel: function (i, skip) { startLevel(i, skip); },
+  showTitle: showTitle,
+  LEVELS: LEVELS
+};
+
+</script>
+</body>
+</html>
